@@ -233,12 +233,16 @@ def submit_leave(request):
         'recurring': [[d.month, d.day] for d in _recur],
     })
 
+    leave_types_qs = LeaveType.objects.filter(is_active=True).values('id', 'is_deductible')
+    deductible_map = json.dumps({str(lt['id']): lt['is_deductible'] for lt in leave_types_qs})
+
     def _ctx(form):
         return {
             'form': form, 'balance': balance,
             'backup_choices_json': json.dumps(backup_choices),
             'employee': employee, 'current_sig_b64': employee.signature_b64 or '',
             'holidays_json': holidays_json,
+            'deductible_map': deductible_map,
         }
 
     form = LeaveRequestForm(request.POST or None, request.FILES or None)
@@ -443,12 +447,7 @@ def submit_leave(request):
                     pass
                 return redirect('leaves:my_requests')
 
-    leave_types = LeaveType.objects.filter(is_active=True).values('id', 'is_deductible')
-    deductible_map = json.dumps({str(lt['id']): lt['is_deductible'] for lt in leave_types})
-
-    ctx = _ctx(form)
-    ctx['deductible_map'] = deductible_map
-    return render(request, 'leaves/request_form.html', ctx)
+    return render(request, 'leaves/request_form.html', _ctx(form))
 
 
 @login_required

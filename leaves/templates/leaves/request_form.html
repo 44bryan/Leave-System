@@ -111,7 +111,7 @@
                     <div class="mb-4">
                         <label class="form-label fw-semibold">
                             <i class="bi bi-pen me-1" style="color:#2db4c3;"></i>
-                            {% trans "Your Signature" %} <span class="text-danger">*</span>
+                            {% trans "Your Signature" %} <span class="text-muted small">({% trans "optional" %})</span>
                         </label>
                         <input type="hidden" name="signature_data" id="signatureData">
                         <input type="hidden" id="savedSigB64" value="{{ current_sig_b64 }}">
@@ -402,6 +402,7 @@ updateDays();
             backupErr.style.display = 'block';
             document.getElementById('backupSearch').scrollIntoView({ behavior: 'smooth', block: 'center' });
             document.getElementById('backupSearch').focus();
+            alert('Please select a back-up employee before submitting.');
             return;
         }
         if (backupErr) backupErr.style.display = 'none';
@@ -410,11 +411,8 @@ updateDays();
             dataInput.value = signaturePad.toDataURL('image/png');
         } else if (savedSigB64) {
             dataInput.value = savedSigB64;
-        } else {
-            e.preventDefault();
-            sigError.style.display = 'inline';
-            canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
+        // Signature is optional — allow submission without it (especially on mobile)
     });
 })();
 
