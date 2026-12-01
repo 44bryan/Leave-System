@@ -1587,7 +1587,7 @@
     </div>
     {% endif %}
 
-    {% if user.is_superuser or user.employee.is_hr %}
+    {% if user.is_superuser %}
     <div class="sidebar-section">
         <div class="sidebar-section-label">{% trans "System" %}</div>
         <ul class="list-unstyled mb-0">

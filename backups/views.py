@@ -1,7 +1,7 @@
 """
 Backup & Disaster Recovery — Views
 ====================================
-All views require superuser or HR role access.
+All views require superuser (System Admin) access only.
 """
 import os
 from django.shortcuts import render, redirect, get_object_or_404
@@ -18,11 +18,8 @@ from .models import (
 
 
 def _require_backup_admin(request):
-    """Check if user has backup admin privileges."""
-    if request.user.is_superuser:
-        return True
-    emp = getattr(request.user, 'employee', None)
-    return emp and emp.is_hr()
+    """Check if user has backup admin privileges (superuser only)."""
+    return request.user.is_superuser
 
 
 def _deny(request):
