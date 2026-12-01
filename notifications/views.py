@@ -318,15 +318,15 @@ def my_tasks(request):
     # --- Consultations ---
     for c in LeaveConsultation.objects.filter(
         consulted_with=emp, status=LeaveConsultation.STATUS_PENDING
-    ).select_related('leave__employee__user', 'leave__leave_type'):
+    ).select_related('leave_request__employee__user', 'leave_request__leave_type'):
         tasks.append({
             'module': 'Leave Consultation',
             'module_icon': 'bi-chat-dots-fill',
             'module_color': '#7c3aed',
             'type': 'Opinion Requested',
-            'employee': c.leave.employee.get_full_name(),
-            'department': str(c.leave.employee.department or ''),
-            'detail': f'{c.leave.leave_type} ({c.leave.start_date} to {c.leave.end_date})',
+            'employee': c.leave_request.employee.get_full_name(),
+            'department': str(c.leave_request.employee.department or ''),
+            'detail': f'{c.leave_request.leave_type} ({c.leave_request.start_date} to {c.leave_request.end_date})',
             'submitted': c.created_at.date() if hasattr(c, 'created_at') and c.created_at else today,
             'url': f'/leaves/consultation/{c.pk}/respond/',
             'priority': 'normal',
