@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Restore History" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Restore History" %}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'backups:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Dashboard" %}</a>
+{% endblock %}
+
+{% block content %}
+{% if restores %}
+<div class="card animate-in" style="border-radius:14px;overflow:hidden;">
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" style="font-size:0.82rem;">
+            <thead>
+                <tr style="border-color:#f0f4f8;">
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Source Backup" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Scope" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Status" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "By" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Date" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Duration" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in restores %}
+                <tr style="border-color:#f0f4f8;">
+                    <td class="fw-bold" style="color:#0A4D68;">{{ r.backup.reference }}</td>
+                    <td><span class="badge" style="font-size:0.6rem;background:#e8f4f8;color:#0A4D68;">{{ r.get_scope_display }}</span></td>
+                    <td>
+                        {% if r.status == 'completed' %}<span class="badge" style="background:#d1fae5;color:#059669;font-size:0.6rem;">{% trans "Completed" %}</span>
+                        {% elif r.status == 'failed' %}<span class="badge" style="background:#fee2e2;color:#dc2626;font-size:0.6rem;">{% trans "Failed" %}</span>
+                        {% elif r.status == 'restoring' %}<span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:0.6rem;">{% trans "Restoring" %}</span>
+                        {% else %}<span class="badge bg-secondary" style="font-size:0.6rem;">{{ r.get_status_display }}</span>{% endif %}
+                    </td>
+                    <td>{{ r.requested_by|default:"-" }}</td>
+                    <td>{{ r.created_at|date:"d M Y H:i" }}</td>
+                    <td>{% if r.duration_secs %}{{ r.duration_secs|floatformat:0 }}s{% else %}-{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card animate-in" style="border-radius:14px;max-width:500px;">
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-clock-history fs-1 d-block mb-3" style="color:#cde8ef;"></i>
+        <div style="font-size:0.88rem;">{% trans "No restore operations performed yet." %}</div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

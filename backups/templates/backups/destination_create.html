@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Add Destination" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Add Storage Destination" %}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'backups:destinations' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Back" %}</a>
+{% endblock %}
+
+{% block content %}
+<div class="card animate-in" style="border-radius:14px;max-width:650px;">
+    <div class="card-body p-4">
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Name" %} *</label>
+                <input type="text" class="form-control form-control-sm" name="name" required placeholder="{% trans 'e.g. Primary Local Backup' %}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Type" %}</label>
+                <select class="form-select form-select-sm" name="dest_type" id="dest_type" onchange="toggleFields()">
+                    <option value="local">{% trans "Local Server" %}</option>
+                    <option value="sftp">{% trans "SFTP / Remote Server" %}</option>
+                    <option value="s3">{% trans "S3-Compatible Storage" %}</option>
+                </select>
+            </div>
+
+            <!-- Local fields -->
+            <div id="fields-local">
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Directory Path" %}</label>
+                    <input type="text" class="form-control form-control-sm" name="local_path" value="/var/backups/hrm">
+                </div>
+            </div>
+
+            <!-- SFTP fields -->
+            <div id="fields-sftp" class="d-none">
+                <div class="row g-2 mb-3">
+                    <div class="col-8">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Host" %}</label>
+                        <input type="text" class="form-control form-control-sm" name="sftp_host" placeholder="backup.example.com">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Port" %}</label>
+                        <input type="number" class="form-control form-control-sm" name="sftp_port" value="22">
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Username" %}</label>
+                        <input type="text" class="form-control form-control-sm" name="sftp_username">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Password" %}</label>
+                        <input type="password" class="form-control form-control-sm" name="sftp_password">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Remote Path" %}</label>
+                    <input type="text" class="form-control form-control-sm" name="sftp_path" value="/backups/hrm">
+                </div>
+            </div>
+
+            <!-- S3 fields -->
+            <div id="fields-s3" class="d-none">
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Endpoint URL" %}</label>
+                    <input type="text" class="form-control form-control-sm" name="s3_endpoint" placeholder="https://s3.amazonaws.com">
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Bucket" %}</label>
+                        <input type="text" class="form-control form-control-sm" name="s3_bucket">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Region" %}</label>
+                        <input type="text" class="form-control form-control-sm" name="s3_region" placeholder="us-east-1">
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Access Key" %}</label>
+                        <input type="text" class="form-control form-control-sm" name="s3_access_key">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Secret Key" %}</label>
+                        <input type="password" class="form-control form-control-sm" name="s3_secret_key">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Prefix" %}</label>
+                    <input type="text" class="form-control form-control-sm" name="s3_prefix" value="hrm-backups/">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="is_default" value="1">
+                    <label class="form-check-label" style="font-size:0.84rem;">{% trans "Set as default destination" %}</label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-cloud-arrow-up me-1"></i> {% trans "Add Destination" %}</button>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleFields() {
+    const v = document.getElementById('dest_type').value;
+    document.getElementById('fields-local').classList.toggle('d-none', v !== 'local');
+    document.getElementById('fields-sftp').classList.toggle('d-none', v !== 'sftp');
+    document.getElementById('fields-s3').classList.toggle('d-none', v !== 's3');
+}
+</script>
+{% endblock %}

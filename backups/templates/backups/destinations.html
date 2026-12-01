@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Storage Destinations" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Storage Destinations" %}{% endblock %}
+{% block page_subtitle %}{% trans "Configure where backup archives are stored" %}{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+    <a href="{% url 'backups:destination_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-circle me-1"></i> {% trans "Add Destination" %}</a>
+    <a href="{% url 'backups:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Dashboard" %}</a>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if destinations %}
+<div class="row g-3">
+    {% for d in destinations %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div style="font-size:0.95rem;font-weight:700;color:#0d1b2a;">{{ d.name }}</div>
+                        <span class="badge" style="background:#e8f4f8;color:#0A4D68;font-size:0.62rem;">{{ d.get_dest_type_display }}</span>
+                        {% if d.is_default %}<span class="badge" style="background:#d1fae5;color:#059669;font-size:0.62rem;">{% trans "Default" %}</span>{% endif %}
+                    </div>
+                    <i class="bi {% if d.dest_type == 'local' %}bi-hdd-fill{% elif d.dest_type == 'sftp' %}bi-hdd-network-fill{% else %}bi-cloud-fill{% endif %}" style="font-size:1.3rem;color:#0A4D68;"></i>
+                </div>
+                <div class="mb-2" style="font-size:0.78rem;color:#4a6b7c;">
+                    {% if d.dest_type == 'local' %}{{ d.local_path }}
+                    {% elif d.dest_type == 'sftp' %}{{ d.sftp_username }}@{{ d.sftp_host }}:{{ d.sftp_path }}
+                    {% elif d.dest_type == 's3' %}{{ d.s3_bucket }}/{{ d.s3_prefix }}{% endif %}
+                </div>
+                {% if d.last_tested_at %}
+                <div style="font-size:0.72rem;color:{% if d.last_test_ok %}#059669{% else %}#dc2626{% endif %};">
+                    <i class="bi {% if d.last_test_ok %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                    {% trans "Tested" %} {{ d.last_tested_at|timesince }} {% trans "ago" %}
+                    {% if d.last_test_error %}<br><span style="color:#dc2626;">{{ d.last_test_error|truncatechars:60 }}</span>{% endif %}
+                </div>
+                {% endif %}
+                <div class="d-flex gap-2 mt-3">
+                    <form method="post" action="{% url 'backups:destination_test' d.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-primary" style="font-size:0.72rem;"><i class="bi bi-plug"></i> {% trans "Test" %}</button>
+                    </form>
+                    <form method="post" action="{% url 'backups:destination_delete' d.pk %}" onsubmit="return confirm('Delete this destination?')">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger" style="font-size:0.72rem;"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card animate-in" style="border-radius:14px;max-width:500px;">
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-cloud-arrow-up fs-1 d-block mb-3" style="color:#cde8ef;"></i>
+        <div style="font-size:0.95rem;font-weight:600;color:#6b7a8d;">{% trans "No storage destinations configured" %}</div>
+        <a href="{% url 'backups:destination_create' %}" class="btn btn-primary btn-sm mt-3"><i class="bi bi-plus-circle me-1"></i> {% trans "Add Destination" %}</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

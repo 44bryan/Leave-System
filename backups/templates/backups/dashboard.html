@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Backup & Recovery" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Backup & Disaster Recovery" %}{% endblock %}
+{% block page_subtitle %}{% trans "System protection, backup management, and recovery operations" %}{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+    <a href="{% url 'backups:create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-circle me-1"></i> {% trans "New Backup" %}</a>
+    <a href="{% url 'backups:catalogue' %}" class="btn btn-outline-secondary btn-sm d-none d-sm-inline-flex"><i class="bi bi-archive me-1"></i> {% trans "Catalogue" %}</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- DR Readiness Score -->
+<div class="card animate-in mb-4" style="border-radius:14px;overflow:hidden;">
+    <div class="card-body p-4">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div>
+                <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;">{% trans "Recovery Readiness" %}</div>
+                <div class="d-flex align-items-center gap-2 mt-1">
+                    <span style="font-size:1.8rem;font-weight:800;color:{% if dr_score == dr_total %}#059669{% elif dr_score >= 5 %}#d97706{% else %}#dc2626{% endif %};">{{ dr_score }}/{{ dr_total }}</span>
+                    <span style="font-size:0.85rem;color:#6b7a8d;">{% trans "checks passing" %}</span>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% for check in dr_checks %}
+                <div class="d-flex align-items-center gap-1 px-2 py-1 rounded-2" style="background:{% if check.ok %}#d1fae520{% else %}#fee2e220{% endif %};font-size:0.72rem;">
+                    <i class="bi {{ check.icon }}" style="color:{% if check.ok %}#059669{% else %}#dc2626{% endif %};font-size:0.8rem;"></i>
+                    <span style="color:{% if check.ok %}#059669{% else %}#dc2626{% endif %};font-weight:600;">{{ check.name }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Running jobs alert -->
+{% if running_jobs %}
+<div class="alert alert-info d-flex align-items-center gap-2 mb-4" style="border-radius:12px;border:none;background:#dbeafe;font-size:0.85rem;">
+    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+    <span>{% trans "Backup in progress:" %}
+        {% for rj in running_jobs %}
+        <a href="{% url 'backups:job_detail' rj.backup_id %}" class="fw-bold">{{ rj.reference }}</a> ({{ rj.get_status_display }}){% if not forloop.last %}, {% endif %}
+        {% endfor %}
+    </span>
+</div>
+{% endif %}
+
+<!-- Stats cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <div style="font-size:1.5rem;font-weight:800;color:#0A4D68;">{{ total_backups }}</div>
+                <div style="font-size:0.7rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Total Backups" %}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                {% with size=storage_stats.total_size %}
+                <div style="font-size:1.5rem;font-weight:800;color:#0891b2;">
+                    {% if size > 1073741824 %}{{ size|floatformat:0|divisibleby:1073741824 }} GB
+                    {% elif size > 1048576 %}{{ size|floatformat:0 }}
+                    {% else %}{{ size }} B{% endif %}
+                </div>
+                {% endwith %}
+                <div style="font-size:0.7rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Storage Used" %}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <div style="font-size:1.5rem;font-weight:800;color:{% if failed_7d > 0 %}#dc2626{% else %}#059669{% endif %};">{{ failed_7d }}</div>
+                <div style="font-size:0.7rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Failures (7d)" %}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <div style="font-size:1.5rem;font-weight:800;color:#7c3aed;">{{ schedules.count }}</div>
+                <div style="font-size:0.7rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Active Schedules" %}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Recent backups -->
+    <div class="col-lg-8">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;">{% trans "Recent Backups" %}</div>
+                    <a href="{% url 'backups:catalogue' %}" style="font-size:0.75rem;color:#2db4c3;">{% trans "View All" %} &rarr;</a>
+                </div>
+                {% if recent_jobs %}
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0" style="font-size:0.82rem;">
+                        <thead>
+                            <tr style="border-color:#f0f4f8;">
+                                <th style="color:#9ab4c0;font-weight:600;font-size:0.7rem;text-transform:uppercase;">{% trans "Reference" %}</th>
+                                <th style="color:#9ab4c0;font-weight:600;font-size:0.7rem;text-transform:uppercase;">{% trans "Scope" %}</th>
+                                <th style="color:#9ab4c0;font-weight:600;font-size:0.7rem;text-transform:uppercase;">{% trans "Status" %}</th>
+                                <th style="color:#9ab4c0;font-weight:600;font-size:0.7rem;text-transform:uppercase;">{% trans "Size" %}</th>
+                                <th style="color:#9ab4c0;font-weight:600;font-size:0.7rem;text-transform:uppercase;">{% trans "Duration" %}</th>
+                                <th style="color:#9ab4c0;font-weight:600;font-size:0.7rem;text-transform:uppercase;">{% trans "Date" %}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for j in recent_jobs %}
+                            <tr style="border-color:#f0f4f8;">
+                                <td><a href="{% url 'backups:job_detail' j.backup_id %}" class="text-decoration-none fw-bold" style="color:#0A4D68;">{{ j.reference }}</a></td>
+                                <td>
+                                    <span class="badge" style="font-size:0.62rem;background:{% if j.scope == 'full' %}#0A4D6815{% else %}#e8f4f8{% endif %};color:#0A4D68;">{{ j.get_scope_display }}</span>
+                                </td>
+                                <td>
+                                    {% if j.status == 'completed' %}
+                                    <span class="badge" style="background:#d1fae5;color:#059669;font-size:0.62rem;"><i class="bi bi-check-circle me-1"></i>{{ j.get_status_display }}</span>
+                                    {% elif j.status == 'failed' %}
+                                    <span class="badge" style="background:#fee2e2;color:#dc2626;font-size:0.62rem;"><i class="bi bi-x-circle me-1"></i>{{ j.get_status_display }}</span>
+                                    {% elif j.is_running %}
+                                    <span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:0.62rem;"><span class="spinner-border spinner-border-sm" style="width:0.6rem;height:0.6rem;"></span> {{ j.get_status_display }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary" style="font-size:0.62rem;">{{ j.get_status_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td style="color:#4a6b7c;">{{ j.file_size_display }}</td>
+                                <td style="color:#4a6b7c;">{{ j.duration_display }}</td>
+                                <td style="color:#9ab4c0;font-size:0.75rem;">{{ j.created_at|date:"d M H:i" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-archive fs-2 d-block mb-2" style="color:#cde8ef;"></i>
+                    <div style="font-size:0.88rem;">{% trans "No backups yet. Create your first backup to get started." %}</div>
+                    <a href="{% url 'backups:create' %}" class="btn btn-primary btn-sm mt-2"><i class="bi bi-plus-circle me-1"></i> {% trans "Create Backup" %}</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick actions sidebar -->
+    <div class="col-lg-4">
+        <!-- Key dates -->
+        <div class="card animate-in mb-3" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Key Recovery Points" %}</div>
+                <div class="d-flex flex-column gap-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div style="font-size:0.8rem;color:#4a6b7c;"><i class="bi bi-database-fill-check me-1" style="color:#0A4D68;"></i> {% trans "Last Full" %}</div>
+                        <div style="font-size:0.78rem;font-weight:600;color:{% if last_full %}#0d1b2a{% else %}#dc2626{% endif %};">
+                            {% if last_full %}{{ last_full.completed_at|timesince }} {% trans "ago" %}{% else %}{% trans "Never" %}{% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div style="font-size:0.8rem;color:#4a6b7c;"><i class="bi bi-hdd-stack-fill me-1" style="color:#0891b2;"></i> {% trans "Last DB" %}</div>
+                        <div style="font-size:0.78rem;font-weight:600;color:{% if last_db %}#0d1b2a{% else %}#dc2626{% endif %};">
+                            {% if last_db %}{{ last_db.completed_at|timesince }} {% trans "ago" %}{% else %}{% trans "Never" %}{% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div style="font-size:0.8rem;color:#4a6b7c;"><i class="bi bi-shield-fill-check me-1" style="color:#059669;"></i> {% trans "Last Verified" %}</div>
+                        <div style="font-size:0.78rem;font-weight:600;color:{% if last_verified %}#0d1b2a{% else %}#d97706{% endif %};">
+                            {% if last_verified %}{{ last_verified.verified_at|timesince }} {% trans "ago" %}{% else %}{% trans "Never" %}{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick links -->
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Quick Actions" %}</div>
+                <div class="d-grid gap-2">
+                    <a href="{% url 'backups:create' %}" class="btn btn-outline-primary btn-sm text-start" style="font-size:0.8rem;"><i class="bi bi-plus-circle me-2"></i>{% trans "Create Backup" %}</a>
+                    <a href="{% url 'backups:schedules' %}" class="btn btn-outline-primary btn-sm text-start" style="font-size:0.8rem;"><i class="bi bi-clock-history me-2"></i>{% trans "Manage Schedules" %}</a>
+                    <a href="{% url 'backups:destinations' %}" class="btn btn-outline-primary btn-sm text-start" style="font-size:0.8rem;"><i class="bi bi-cloud-arrow-up me-2"></i>{% trans "Storage Destinations" %}</a>
+                    <a href="{% url 'backups:restore' %}" class="btn btn-outline-warning btn-sm text-start" style="font-size:0.8rem;"><i class="bi bi-arrow-counterclockwise me-2"></i>{% trans "Restore Centre" %}</a>
+                    <a href="{% url 'backups:disaster_recovery' %}" class="btn btn-outline-danger btn-sm text-start" style="font-size:0.8rem;"><i class="bi bi-shield-exclamation me-2"></i>{% trans "Disaster Recovery" %}</a>
+                    <a href="{% url 'backups:audit' %}" class="btn btn-outline-secondary btn-sm text-start" style="font-size:0.8rem;"><i class="bi bi-journal-text me-2"></i>{% trans "Audit Log" %}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

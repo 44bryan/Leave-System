@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Disaster Recovery" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Disaster Recovery Centre" %}{% endblock %}
+{% block page_subtitle %}{% trans "Recovery readiness, objectives, and runbook" %}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'backups:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Dashboard" %}</a>
+{% endblock %}
+
+{% block content %}
+<!-- Recovery Point Overview -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <i class="bi bi-database-fill-check d-block mb-1" style="font-size:1.3rem;color:#0A4D68;"></i>
+                <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Last Full Backup" %}</div>
+                <div style="font-size:0.85rem;font-weight:700;color:{% if last_full %}#0d1b2a{% else %}#dc2626{% endif %};">
+                    {% if last_full %}{{ last_full.completed_at|date:"d M Y H:i" }}{% else %}{% trans "Never" %}{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <i class="bi bi-hdd-stack-fill d-block mb-1" style="font-size:1.3rem;color:#0891b2;"></i>
+                <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Last DB Backup" %}</div>
+                <div style="font-size:0.85rem;font-weight:700;color:{% if last_db %}#0d1b2a{% else %}#dc2626{% endif %};">
+                    {% if last_db %}{{ last_db.completed_at|date:"d M Y H:i" }}{% else %}{% trans "Never" %}{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <i class="bi bi-shield-fill-check d-block mb-1" style="font-size:1.3rem;color:#059669;"></i>
+                <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Last Verified" %}</div>
+                <div style="font-size:0.85rem;font-weight:700;color:{% if last_verified %}#0d1b2a{% else %}#d97706{% endif %};">
+                    {% if last_verified %}{{ last_verified.verified_at|date:"d M Y" }}{% else %}{% trans "Never" %}{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <i class="bi bi-arrow-counterclockwise d-block mb-1" style="font-size:1.3rem;color:#7c3aed;"></i>
+                <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Last Restore Test" %}</div>
+                <div style="font-size:0.85rem;font-weight:700;color:{% if last_restore_test %}#0d1b2a{% else %}#d97706{% endif %};">
+                    {% if last_restore_test %}{{ last_restore_test.completed_at|date:"d M Y" }}{% else %}{% trans "Never" %}{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- RPO/RTO -->
+<div class="card animate-in mb-4" style="border-radius:14px;">
+    <div class="card-body p-4">
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Recovery Objectives" %}</div>
+        <div class="row g-4">
+            <div class="col-sm-6">
+                <div class="p-3 rounded-3" style="background:#f0f9fb;">
+                    <div style="font-size:0.72rem;color:#0A4D68;font-weight:700;text-transform:uppercase;">{% trans "Recovery Point (Data Loss Window)" %}</div>
+                    {% if rpo_hours is not None %}
+                    <div style="font-size:1.5rem;font-weight:800;color:{% if rpo_hours < 1 %}#059669{% elif rpo_hours < 24 %}#d97706{% else %}#dc2626{% endif %};">
+                        {% if rpo_hours < 1 %}< 1 {% trans "hour" %}
+                        {% elif rpo_hours < 24 %}{{ rpo_hours|floatformat:1 }} {% trans "hours" %}
+                        {% else %}{{ rpo_hours|floatformat:0 }} {% trans "hours" %}{% endif %}
+                    </div>
+                    <div style="font-size:0.72rem;color:#6b7a8d;">{% trans "Since last database backup" %}</div>
+                    {% else %}
+                    <div style="font-size:1.2rem;font-weight:700;color:#dc2626;">{% trans "No backups" %}</div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="p-3 rounded-3" style="background:#f0f9fb;">
+                    <div style="font-size:0.72rem;color:#0A4D68;font-weight:700;text-transform:uppercase;">{% trans "Off-Site Copies" %}</div>
+                    {% if last_offsite %}
+                    <div style="font-size:1.2rem;font-weight:800;color:#059669;">{% trans "Available" %}</div>
+                    <div style="font-size:0.72rem;color:#6b7a8d;">{% trans "Last:" %} {{ last_offsite.completed_at|date:"d M Y H:i" }}</div>
+                    {% elif offsite_dests.exists %}
+                    <div style="font-size:1.2rem;font-weight:700;color:#d97706;">{% trans "Configured, no backups yet" %}</div>
+                    {% else %}
+                    <div style="font-size:1.2rem;font-weight:700;color:#dc2626;">{% trans "Not configured" %}</div>
+                    <div style="font-size:0.72rem;color:#6b7a8d;">{% trans "Add SFTP or S3 destination for off-site copies" %}</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recovery Runbook -->
+<div class="card animate-in" style="border-radius:14px;">
+    <div class="card-body p-4">
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Recovery Runbook" %}</div>
+
+        <div class="accordion" id="runbook">
+            <div class="accordion-item" style="border-radius:10px;margin-bottom:8px;border:1px solid #e8edf2;">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#rb1" style="font-size:0.85rem;font-weight:600;">
+                        <i class="bi bi-server me-2" style="color:#dc2626;"></i> {% trans "Complete Server Failure" %}
+                    </button>
+                </h2>
+                <div id="rb1" class="accordion-collapse collapse" data-bs-parent="#runbook">
+                    <div class="accordion-body" style="font-size:0.8rem;color:#4a6b7c;line-height:1.6;">
+                        <ol>
+                            <li>{% trans "Provision new Ubuntu server and install Python, PostgreSQL, nginx" %}</li>
+                            <li>{% trans "Clone the repository:" %} <code>git clone &lt;repo&gt; /var/www/hrm</code></li>
+                            <li>{% trans "Create virtualenv and install dependencies" %}</li>
+                            <li>{% trans "Configure environment variables (.env file)" %}</li>
+                            <li>{% trans "Restore encryption keys from secure off-site storage" %}</li>
+                            <li>{% trans "Run:" %} <code>python manage.py restore_backup --latest --scope database</code></li>
+                            <li>{% trans "Restore media files from backup" %}</li>
+                            <li>{% trans "Run migrations:" %} <code>python manage.py migrate</code></li>
+                            <li>{% trans "Restart services:" %} <code>systemctl restart hrm nginx</code></li>
+                            <li>{% trans "Verify user login, employee records, leave balances" %}</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-item" style="border-radius:10px;margin-bottom:8px;border:1px solid #e8edf2;">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#rb2" style="font-size:0.85rem;font-weight:600;">
+                        <i class="bi bi-database-x me-2" style="color:#d97706;"></i> {% trans "Database Corruption" %}
+                    </button>
+                </h2>
+                <div id="rb2" class="accordion-collapse collapse" data-bs-parent="#runbook">
+                    <div class="accordion-body" style="font-size:0.8rem;color:#4a6b7c;line-height:1.6;">
+                        <ol>
+                            <li>{% trans "Stop the application:" %} <code>systemctl stop hrm</code></li>
+                            <li>{% trans "Create emergency backup of corrupted DB (if possible)" %}</li>
+                            <li>{% trans "Run:" %} <code>python manage.py restore_backup --latest --scope database</code></li>
+                            <li>{% trans "Or manually:" %} <code>pg_restore -U hrmuser -d hrmdb --clean backup.dump</code></li>
+                            <li>{% trans "Run pending migrations:" %} <code>python manage.py migrate</code></li>
+                            <li>{% trans "Restart:" %} <code>systemctl start hrm</code></li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-item" style="border-radius:10px;margin-bottom:8px;border:1px solid #e8edf2;">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#rb3" style="font-size:0.85rem;font-weight:600;">
+                        <i class="bi bi-bug me-2" style="color:#7c3aed;"></i> {% trans "Ransomware / Security Incident" %}
+                    </button>
+                </h2>
+                <div id="rb3" class="accordion-collapse collapse" data-bs-parent="#runbook">
+                    <div class="accordion-body" style="font-size:0.8rem;color:#4a6b7c;line-height:1.6;">
+                        <ol>
+                            <li>{% trans "Isolate the affected server immediately" %}</li>
+                            <li>{% trans "Do NOT use compromised credentials" %}</li>
+                            <li>{% trans "Provision a clean replacement server" %}</li>
+                            <li>{% trans "Retrieve backup from off-site/immutable storage" %}</li>
+                            <li>{% trans "Restore using encrypted backup with separate key storage" %}</li>
+                            <li>{% trans "Change ALL credentials (database, SMTP, API keys, user passwords)" %}</li>
+                            <li>{% trans "Audit and investigate the incident before reconnecting" %}</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-item" style="border-radius:10px;border:1px solid #e8edf2;">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#rb4" style="font-size:0.85rem;font-weight:600;">
+                        <i class="bi bi-x-circle me-2" style="color:#0891b2;"></i> {% trans "Failed Deployment / Migration" %}
+                    </button>
+                </h2>
+                <div id="rb4" class="accordion-collapse collapse" data-bs-parent="#runbook">
+                    <div class="accordion-body" style="font-size:0.8rem;color:#4a6b7c;line-height:1.6;">
+                        <ol>
+                            <li>{% trans "Stop the application:" %} <code>systemctl stop hrm</code></li>
+                            <li>{% trans "Revert code:" %} <code>git checkout &lt;last-known-good-commit&gt;</code></li>
+                            <li>{% trans "If migrations were applied:" %} <code>python manage.py restore_backup --latest --scope database</code></li>
+                            <li>{% trans "Restart:" %} <code>systemctl start hrm</code></li>
+                            <li>{% trans "Verify functionality before retrying the deployment" %}</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

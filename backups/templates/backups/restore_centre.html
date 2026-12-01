@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Restore Centre" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Restore & Recovery Centre" %}{% endblock %}
+{% block page_subtitle %}{% trans "Select a backup to restore from" %}{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+    <a href="{% url 'backups:restore_history' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clock-history me-1"></i> {% trans "History" %}</a>
+    <a href="{% url 'backups:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Dashboard" %}</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-warning d-flex gap-2 mb-4" style="border-radius:12px;border:none;background:#fef3c7;font-size:0.82rem;">
+    <i class="bi bi-exclamation-triangle-fill" style="color:#b45309;"></i>
+    <span style="color:#92400e;">{% trans "Restoration is a critical operation. A pre-restore backup will be created automatically before any changes are made." %}</span>
+</div>
+
+{% if backups %}
+<div class="card animate-in" style="border-radius:14px;overflow:hidden;">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0" style="font-size:0.82rem;">
+            <thead>
+                <tr style="border-color:#f0f4f8;">
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Backup" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Scope" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Date" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Size" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Verified" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Action" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in backups %}
+                <tr style="border-color:#f0f4f8;">
+                    <td class="fw-bold" style="color:#0A4D68;">{{ b.reference }}</td>
+                    <td><span class="badge" style="font-size:0.6rem;background:#e8f4f8;color:#0A4D68;">{{ b.get_scope_display }}</span></td>
+                    <td>{{ b.completed_at|date:"d M Y H:i" }}</td>
+                    <td>{{ b.file_size_display }}</td>
+                    <td>
+                        {% if b.verification == 'checksum' or b.verification == 'restore_tested' %}
+                        <i class="bi bi-shield-fill-check" style="color:#059669;"></i>
+                        {% else %}<i class="bi bi-shield" style="color:#9ab4c0;"></i>{% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'backups:restore_wizard' b.backup_id %}" class="btn btn-sm btn-outline-warning" style="font-size:0.72rem;">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Restore" %}
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card animate-in" style="border-radius:14px;max-width:500px;">
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-arrow-counterclockwise fs-1 d-block mb-3" style="color:#cde8ef;"></i>
+        <div style="font-size:0.95rem;font-weight:600;color:#6b7a8d;">{% trans "No completed backups available for restoration" %}</div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

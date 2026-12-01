@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Backup Audit Log" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Backup Audit Log" %}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'backups:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Dashboard" %}</a>
+{% endblock %}
+
+{% block content %}
+<div class="card animate-in" style="border-radius:14px;overflow:hidden;">
+    {% if logs %}
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" style="font-size:0.8rem;">
+            <thead>
+                <tr style="border-color:#f0f4f8;">
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Date" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "User" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Action" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Description" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "IP" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr style="border-color:#f0f4f8;">
+                    <td style="white-space:nowrap;color:#9ab4c0;">{{ log.created_at|date:"d M Y H:i" }}</td>
+                    <td style="color:#0d1b2a;">{{ log.user|default:"System" }}</td>
+                    <td>
+                        <span class="badge {% if 'failed' in log.action %}bg-danger{% elif 'completed' in log.action %}bg-success{% elif 'deleted' in log.action %}bg-warning text-dark{% else %}bg-secondary{% endif %}" style="font-size:0.6rem;">
+                            {{ log.get_action_display }}
+                        </span>
+                    </td>
+                    <td style="color:#4a6b7c;">{{ log.description|truncatechars:100 }}</td>
+                    <td style="color:#9ab4c0;font-size:0.72rem;">{{ log.ip_address|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-journal-text fs-1 d-block mb-3" style="color:#cde8ef;"></i>
+        <div style="font-size:0.88rem;">{% trans "No audit events recorded yet." %}</div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

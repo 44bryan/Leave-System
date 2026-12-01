@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{{ job.reference }} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Backup Detail" %}{% endblock %}
+{% block page_subtitle %}{{ job.reference }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'backups:catalogue' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Catalogue" %}</a>
+{% endblock %}
+
+{% block content %}
+{% if job.is_running %}
+<div class="alert alert-info d-flex align-items-center gap-2 mb-4" style="border-radius:12px;border:none;background:#dbeafe;" id="running-alert">
+    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+    <span style="font-size:0.85rem;" id="status-text">{{ job.get_status_display }}...</span>
+</div>
+<script>
+(function poll() {
+    setTimeout(function() {
+        fetch('{% url "backups:job_status" job.backup_id %}')
+            .then(r => r.json())
+            .then(d => {
+                document.getElementById('status-text').textContent = d.status_display + '...';
+                if (!d.is_running) location.reload();
+                else poll();
+            }).catch(() => setTimeout(poll, 5000));
+    }, 3000);
+})();
+</script>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <!-- Main info -->
+        <div class="card animate-in mb-4" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Reference" %}</div>
+                        <div style="font-size:0.95rem;font-weight:800;color:#0d1b2a;">{{ job.reference }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Status" %}</div>
+                        <div>
+                            {% if job.status == 'completed' %}<span class="badge" style="background:#d1fae5;color:#059669;font-size:0.75rem;"><i class="bi bi-check-circle me-1"></i>{{ job.get_status_display }}</span>
+                            {% elif job.status == 'failed' %}<span class="badge" style="background:#fee2e2;color:#dc2626;font-size:0.75rem;"><i class="bi bi-x-circle me-1"></i>{{ job.get_status_display }}</span>
+                            {% elif job.is_running %}<span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:0.75rem;"><span class="spinner-border spinner-border-sm" style="width:0.6rem;height:0.6rem;"></span> {{ job.get_status_display }}</span>
+                            {% else %}<span class="badge bg-secondary" style="font-size:0.75rem;">{{ job.get_status_display }}</span>{% endif %}
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Scope" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.get_scope_display }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Trigger" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.get_trigger_display }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Initiated By" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.initiated_by|default:"System" }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Size" %}</div>
+                        <div style="font-size:0.95rem;font-weight:700;color:#0A4D68;">{{ job.file_size_display }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Duration" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.duration_display }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Created" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.created_at|date:"d M Y H:i" }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "DB Tables" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.db_tables }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Media Files" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.media_files }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Destination" %}</div>
+                        <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.destination|default:"Local" }}</div>
+                    </div>
+                </div>
+
+                {% if job.name %}
+                <div class="mt-3 pt-3" style="border-top:1px solid #f0f4f8;">
+                    <div style="font-size:0.68rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Description" %}</div>
+                    <div style="font-size:0.85rem;color:#4a6b7c;">{{ job.name }}</div>
+                </div>
+                {% endif %}
+
+                {% if job.error_message %}
+                <div class="mt-3 p-3 rounded-3" style="background:#fef2f2;border:1px solid #fecaca;">
+                    <div style="font-size:0.72rem;font-weight:700;color:#dc2626;text-transform:uppercase;margin-bottom:4px;">{% trans "Error Details" %}</div>
+                    <pre style="font-size:0.72rem;color:#991b1b;white-space:pre-wrap;margin:0;max-height:200px;overflow:auto;">{{ job.error_message }}</pre>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Security info -->
+        <div class="card animate-in mb-4" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Security & Integrity" %}</div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi {% if job.is_encrypted %}bi-lock-fill{% else %}bi-unlock{% endif %}" style="color:{% if job.is_encrypted %}#059669{% else %}#d97706{% endif %};font-size:1rem;"></i>
+                            <div>
+                                <div style="font-size:0.82rem;font-weight:600;color:#0d1b2a;">{% if job.is_encrypted %}{% trans "Encrypted" %}{% else %}{% trans "Not Encrypted" %}{% endif %}</div>
+                                {% if job.encryption_key_id %}<div style="font-size:0.68rem;color:#9ab4c0;">Key: {{ job.encryption_key_id|truncatechars:30 }}</div>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi {% if job.verification == 'checksum' or job.verification == 'restore_tested' %}bi-shield-fill-check{% elif job.verification == 'failed' %}bi-shield-fill-x{% else %}bi-shield{% endif %}" style="color:{% if job.verification == 'checksum' or job.verification == 'restore_tested' %}#059669{% elif job.verification == 'failed' %}#dc2626{% else %}#9ab4c0{% endif %};font-size:1rem;"></i>
+                            <div>
+                                <div style="font-size:0.82rem;font-weight:600;color:#0d1b2a;">{{ job.get_verification_display }}</div>
+                                {% if job.verified_at %}<div style="font-size:0.68rem;color:#9ab4c0;">{{ job.verified_at|date:"d M Y H:i" }}</div>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% if job.checksum_sha256 %}
+                <div class="mt-3 p-2 rounded-2" style="background:#f8fafc;font-family:monospace;font-size:0.7rem;color:#4a6b7c;word-break:break-all;">
+                    SHA-256: {{ job.checksum_sha256 }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Audit log -->
+        {% if audit_logs %}
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Audit Trail" %}</div>
+                {% for log in audit_logs %}
+                <div class="d-flex gap-2 mb-2 pb-2" style="border-bottom:1px solid #f0f4f8;">
+                    <div style="font-size:0.72rem;color:#9ab4c0;white-space:nowrap;">{{ log.created_at|date:"d M H:i" }}</div>
+                    <div style="font-size:0.78rem;color:#4a6b7c;">{{ log.description }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Actions sidebar -->
+    <div class="col-lg-4">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Actions" %}</div>
+                <div class="d-grid gap-2">
+                    {% if job.status == 'completed' %}
+                    <form method="post" action="{% url 'backups:verify' job.backup_id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100 text-start"><i class="bi bi-shield-check me-2"></i>{% trans "Verify Integrity" %}</button>
+                    </form>
+                    <a href="{% url 'backups:download' job.backup_id %}" class="btn btn-outline-primary btn-sm text-start"><i class="bi bi-download me-2"></i>{% trans "Download" %}</a>
+                    <a href="{% url 'backups:restore_wizard' job.backup_id %}" class="btn btn-outline-warning btn-sm text-start"><i class="bi bi-arrow-counterclockwise me-2"></i>{% trans "Restore from This" %}</a>
+                    <hr style="margin:8px 0;border-color:#f0f4f8;">
+                    <form method="post" action="{% url 'backups:delete' job.backup_id %}" onsubmit="return confirm('Delete this backup permanently?')">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100 text-start" {% if job.is_protected %}disabled{% endif %}>
+                            <i class="bi bi-trash me-2"></i>{% trans "Delete" %}{% if job.is_protected %} ({% trans "Protected" %}){% endif %}
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

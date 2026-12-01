@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Backup Catalogue" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Backup Catalogue" %}{% endblock %}
+{% block page_subtitle %}{% trans "Complete archive of all backup operations" %}{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+    <a href="{% url 'backups:create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-circle me-1"></i> {% trans "New Backup" %}</a>
+    <a href="{% url 'backups:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Dashboard" %}</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card animate-in mb-3" style="border-radius:14px;">
+    <div class="card-body p-3">
+        <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+            <select name="scope" class="form-select form-select-sm" style="width:auto;font-size:0.8rem;">
+                <option value="">{% trans "All Scopes" %}</option>
+                <option value="full" {% if current_scope == 'full' %}selected{% endif %}>{% trans "Full System" %}</option>
+                <option value="database" {% if current_scope == 'database' %}selected{% endif %}>{% trans "Database" %}</option>
+                <option value="media" {% if current_scope == 'media' %}selected{% endif %}>{% trans "Media" %}</option>
+                <option value="config" {% if current_scope == 'config' %}selected{% endif %}>{% trans "Config" %}</option>
+            </select>
+            <select name="status" class="form-select form-select-sm" style="width:auto;font-size:0.8rem;">
+                <option value="">{% trans "All Status" %}</option>
+                <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>{% trans "Completed" %}</option>
+                <option value="failed" {% if current_status == 'failed' %}selected{% endif %}>{% trans "Failed" %}</option>
+                <option value="requested" {% if current_status == 'requested' %}selected{% endif %}>{% trans "In Progress" %}</option>
+            </select>
+            <div class="input-group" style="width:auto;">
+                <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Search...' %}" style="font-size:0.8rem;">
+                <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-search"></i></button>
+            </div>
+            {% if search_query or current_scope or current_status %}<a href="{% url 'backups:catalogue' %}" class="btn btn-outline-secondary btn-sm" style="font-size:0.78rem;">{% trans "Clear" %}</a>{% endif %}
+            <span class="ms-auto" style="font-size:0.75rem;color:#9ab4c0;">{{ total }} {% trans "backup(s)" %}</span>
+        </form>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="card animate-in" style="border-radius:14px;overflow:hidden;">
+    {% if backups %}
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0" style="font-size:0.82rem;">
+            <thead>
+                <tr style="border-color:#f0f4f8;">
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Reference" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Scope" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Trigger" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Status" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Size" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Duration" %}</th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;"><i class="bi bi-lock-fill"></i></th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;"><i class="bi bi-shield-check"></i></th>
+                    <th style="color:#9ab4c0;font-weight:600;font-size:0.68rem;text-transform:uppercase;">{% trans "Date" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for j in backups %}
+                <tr style="border-color:#f0f4f8;">
+                    <td><a href="{% url 'backups:job_detail' j.backup_id %}" class="text-decoration-none fw-bold" style="color:#0A4D68;">{{ j.reference }}</a></td>
+                    <td><span class="badge" style="font-size:0.6rem;background:#e8f4f8;color:#0A4D68;">{{ j.get_scope_display }}</span></td>
+                    <td style="color:#6b7a8d;">{{ j.get_trigger_display }}</td>
+                    <td>
+                        {% if j.status == 'completed' %}<span class="badge" style="background:#d1fae5;color:#059669;font-size:0.6rem;">{% trans "OK" %}</span>
+                        {% elif j.status == 'failed' %}<span class="badge" style="background:#fee2e2;color:#dc2626;font-size:0.6rem;">{% trans "Failed" %}</span>
+                        {% elif j.is_running %}<span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:0.6rem;">{% trans "Running" %}</span>
+                        {% else %}<span class="badge bg-secondary" style="font-size:0.6rem;">{{ j.get_status_display }}</span>{% endif %}
+                    </td>
+                    <td style="color:#4a6b7c;">{{ j.file_size_display }}</td>
+                    <td style="color:#4a6b7c;">{{ j.duration_display }}</td>
+                    <td>{% if j.is_encrypted %}<i class="bi bi-lock-fill" style="color:#059669;font-size:0.75rem;" title="Encrypted"></i>{% else %}<i class="bi bi-unlock" style="color:#9ab4c0;font-size:0.75rem;"></i>{% endif %}</td>
+                    <td>{% if j.verification == 'checksum' %}<i class="bi bi-shield-fill-check" style="color:#059669;font-size:0.75rem;" title="Verified"></i>
+                        {% elif j.verification == 'restore_tested' %}<i class="bi bi-shield-fill-check" style="color:#0A4D68;font-size:0.75rem;" title="Restore tested"></i>
+                        {% elif j.verification == 'failed' %}<i class="bi bi-shield-fill-x" style="color:#dc2626;font-size:0.75rem;" title="Failed"></i>
+                        {% else %}<i class="bi bi-shield" style="color:#9ab4c0;font-size:0.75rem;" title="Not verified"></i>{% endif %}</td>
+                    <td style="color:#9ab4c0;font-size:0.75rem;white-space:nowrap;">{{ j.created_at|date:"d M Y H:i" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-archive fs-1 d-block mb-3" style="color:#cde8ef;"></i>
+        <div style="font-size:0.88rem;">{% trans "No backups match your filters." %}</div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

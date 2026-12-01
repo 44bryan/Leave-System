@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Restore Wizard" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Restore Wizard" %}{% endblock %}
+{% block page_subtitle %}{% trans "Restore from" %} {{ job.reference }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'backups:restore' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Back" %}</a>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:720px;">
+    <!-- Backup summary -->
+    <div class="card animate-in mb-4" style="border-radius:14px;">
+        <div class="card-body p-4">
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Backup Summary" %}</div>
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Reference" %}</div>
+                    <div style="font-size:0.88rem;font-weight:700;color:#0d1b2a;">{{ job.reference }}</div>
+                </div>
+                <div class="col-sm-4">
+                    <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Date" %}</div>
+                    <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.completed_at|date:"d M Y H:i" }}</div>
+                </div>
+                <div class="col-sm-4">
+                    <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Size" %}</div>
+                    <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.file_size_display }}</div>
+                </div>
+                <div class="col-sm-4">
+                    <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Tables" %}</div>
+                    <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.db_tables }}</div>
+                </div>
+                <div class="col-sm-4">
+                    <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Media Files" %}</div>
+                    <div style="font-size:0.88rem;color:#0d1b2a;">{{ job.media_files }}</div>
+                </div>
+                <div class="col-sm-4">
+                    <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Encrypted" %}</div>
+                    <div style="font-size:0.88rem;color:#0d1b2a;">{% if job.is_encrypted %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Validation checks -->
+    <div class="card animate-in mb-4" style="border-radius:14px;">
+        <div class="card-body p-4">
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Pre-Restore Validation" %}</div>
+            {% for check in validation.checks %}
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <i class="bi {% if check.ok %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %}" style="color:{% if check.ok %}#059669{% else %}#dc2626{% endif %};"></i>
+                <span style="font-size:0.82rem;color:#0d1b2a;">{{ check.name }}</span>
+                {% if check.detail %}<span style="font-size:0.72rem;color:#9ab4c0;">— {{ check.detail }}</span>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if is_valid %}
+    <!-- Restore form -->
+    <div class="card animate-in" style="border-radius:14px;border:2px solid #fecaca;">
+        <div class="card-body p-4">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <i class="bi bi-exclamation-triangle-fill" style="color:#dc2626;font-size:1.2rem;"></i>
+                <div style="font-size:0.95rem;font-weight:700;color:#dc2626;">{% trans "Danger Zone — Production Restoration" %}</div>
+            </div>
+            <div style="font-size:0.82rem;color:#991b1b;margin-bottom:16px;line-height:1.5;">
+                {% trans "This will overwrite current production data with the backup from" %} <strong>{{ job.completed_at|date:"d M Y H:i" }}</strong>.
+                {% trans "Any data created after this backup will be lost. A pre-restore backup will be created automatically." %}
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Restore Scope" %}</label>
+                    <select class="form-select form-select-sm" name="scope">
+                        {% if job.scope == 'full' %}<option value="full">{% trans "Full System (Database + Media)" %}</option>{% endif %}
+                        {% if job.scope == 'full' or job.scope == 'database' %}<option value="database">{% trans "Database Only" %}</option>{% endif %}
+                        {% if job.scope == 'full' or job.scope == 'media' %}<option value="media">{% trans "Media / Documents Only" %}</option>{% endif %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Reason" %}</label>
+                    <textarea class="form-control form-control-sm" name="reason" rows="2" placeholder="{% trans 'Why is this restore necessary?' %}"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.82rem;font-weight:700;color:#dc2626;">{% trans "Type RESTORE to confirm" %}</label>
+                    <input type="text" class="form-control form-control-sm" name="confirm" placeholder="RESTORE" autocomplete="off" style="border-color:#fecaca;">
+                </div>
+                <button type="submit" class="btn btn-danger w-100">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> {% trans "Execute Restoration" %}
+                </button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-danger" style="border-radius:12px;font-size:0.85rem;">
+        <i class="bi bi-x-octagon-fill me-1"></i> {% trans "Validation failed. This backup cannot be restored until all checks pass." %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

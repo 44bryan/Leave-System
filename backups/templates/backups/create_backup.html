@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Create Backup" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Create Backup" %}{% endblock %}
+{% block page_subtitle %}{% trans "Generate a new backup of the HRM system" %}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'backups:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> {% trans "Back" %}</a>
+{% endblock %}
+
+{% block content %}
+<div class="card animate-in" style="border-radius:14px;max-width:680px;">
+    <div class="card-body p-4">
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label class="form-label" style="font-size:0.82rem;font-weight:700;">{% trans "Backup Scope" %} *</label>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="card p-3 text-center" style="border-radius:12px;cursor:pointer;" id="scope-full-card">
+                            <input type="radio" name="scope" value="full" class="d-none" checked onchange="highlightScope(this)">
+                            <i class="bi bi-database-fill-gear d-block mb-1" style="font-size:1.5rem;color:#0A4D68;"></i>
+                            <div style="font-size:0.82rem;font-weight:700;color:#0d1b2a;">{% trans "Full System" %}</div>
+                            <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Database + Media + Config" %}</div>
+                        </label>
+                    </div>
+                    <div class="col-6">
+                        <label class="card p-3 text-center" style="border-radius:12px;cursor:pointer;" id="scope-database-card">
+                            <input type="radio" name="scope" value="database" class="d-none" onchange="highlightScope(this)">
+                            <i class="bi bi-hdd-stack-fill d-block mb-1" style="font-size:1.5rem;color:#0891b2;"></i>
+                            <div style="font-size:0.82rem;font-weight:700;color:#0d1b2a;">{% trans "Database Only" %}</div>
+                            <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "All HR records & data" %}</div>
+                        </label>
+                    </div>
+                    <div class="col-6">
+                        <label class="card p-3 text-center" style="border-radius:12px;cursor:pointer;" id="scope-media-card">
+                            <input type="radio" name="scope" value="media" class="d-none" onchange="highlightScope(this)">
+                            <i class="bi bi-folder-fill d-block mb-1" style="font-size:1.5rem;color:#7c3aed;"></i>
+                            <div style="font-size:0.82rem;font-weight:700;color:#0d1b2a;">{% trans "Media Only" %}</div>
+                            <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Documents & uploads" %}</div>
+                        </label>
+                    </div>
+                    <div class="col-6">
+                        <label class="card p-3 text-center" style="border-radius:12px;cursor:pointer;" id="scope-config-card">
+                            <input type="radio" name="scope" value="config" class="d-none" onchange="highlightScope(this)">
+                            <i class="bi bi-gear-fill d-block mb-1" style="font-size:1.5rem;color:#d97706;"></i>
+                            <div style="font-size:0.82rem;font-weight:700;color:#0d1b2a;">{% trans "Config Only" %}</div>
+                            <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Settings & migrations" %}</div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label for="name" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Name / Description" %}</label>
+                <input type="text" class="form-control form-control-sm" id="name" name="name" placeholder="{% trans 'e.g. Pre-deployment backup' %}" maxlength="255">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Storage Destination" %}</label>
+                <select class="form-select form-select-sm" name="destination">
+                    <option value="">{% trans "Default destination" %}</option>
+                    {% for d in destinations %}
+                    <option value="{{ d.pk }}" {% if d.is_default %}selected{% endif %}>{{ d.name }} ({{ d.get_dest_type_display }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="encrypt" name="encrypt" value="1" checked>
+                    <label class="form-check-label" for="encrypt" style="font-size:0.84rem;">
+                        <i class="bi bi-shield-lock-fill me-1" style="color:#059669;"></i> {% trans "Encrypt backup (AES-256-GCM)" %}
+                    </label>
+                    <div style="font-size:0.7rem;color:#9ab4c0;margin-left:34px;">{% trans "Recommended for all production backups" %}</div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">
+                <i class="bi bi-play-circle me-1"></i> {% trans "Start Backup" %}
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+function highlightScope(radio) {
+    document.querySelectorAll('[id^="scope-"][id$="-card"]').forEach(c => {
+        c.style.borderColor = '#dee2e6';
+        c.style.background = '#fff';
+    });
+    const card = document.getElementById('scope-' + radio.value + '-card');
+    if (card) {
+        card.style.borderColor = '#0A4D68';
+        card.style.background = '#f0f9fb';
+    }
+}
+document.addEventListener('DOMContentLoaded', () => {
+    const checked = document.querySelector('input[name="scope"]:checked');
+    if (checked) highlightScope(checked);
+});
+</script>
+{% endblock %}

@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'medical_leave',
     'offboarding',
     'training',
+    'backups',
 ]
 
 MIDDLEWARE = [

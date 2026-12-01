@@ -1587,6 +1587,19 @@
     </div>
     {% endif %}
 
+    {% if user.is_superuser or user.employee.is_hr %}
+    <div class="sidebar-section">
+        <div class="sidebar-section-label">{% trans "System" %}</div>
+        <ul class="list-unstyled mb-0">
+            <li class="nav-item-sidebar">
+                <a href="{% url 'backups:dashboard' %}" class="nav-link-sidebar {% block nav_backups %}{% endblock %}">
+                    <i class="bi bi-shield-lock"></i> {% trans "Backup & Recovery" %}
+                </a>
+            </li>
+        </ul>
+    </div>
+    {% endif %}
+
     {% if user.employee.is_director %}
     <div class="sidebar-section">
         <div class="sidebar-section-label">{% if user.employee.is_finance_director %}{% trans "Finance Director" %}{% else %}{% trans "Director" %}{% endif %}</div>
