@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Manage Announcements" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Manage Announcements" %}{% endblock %}
+{% block page_subtitle %}{% trans "Create and manage HR announcements" %}{% endblock %}
+{% block nav_notifications %}active{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Create form -->
+    <div class="col-lg-5">
+        <div class="card animate-in" style="border-radius:14px;position:sticky;top:90px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "New Announcement" %}</div>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="title" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Title" %} *</label>
+                        <input type="text" class="form-control form-control-sm" id="title" name="title" required maxlength="255">
+                    </div>
+                    <div class="mb-3">
+                        <label for="body" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Body" %} *</label>
+                        <textarea class="form-control form-control-sm" id="body" name="body" rows="5" required></textarea>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label for="priority" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Priority" %}</label>
+                            <select class="form-select form-select-sm" id="priority" name="priority">
+                                <option value="normal">Normal</option>
+                                <option value="high">High</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label for="audience" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Audience" %}</label>
+                            <select class="form-select form-select-sm" id="audience" name="audience" onchange="toggleAudienceFields()">
+                                <option value="all">{% trans "All Staff" %}</option>
+                                <option value="department">{% trans "Department(s)" %}</option>
+                                <option value="role">{% trans "Role(s)" %}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 d-none" id="dept-field">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Target Departments" %}</label>
+                        <select class="form-select form-select-sm" name="departments" multiple style="height:100px;">
+                            {% for dept in departments %}
+                            <option value="{{ dept.pk }}">{{ dept.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3 d-none" id="role-field">
+                        <label class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Target Roles" %}</label>
+                        <input type="text" class="form-control form-control-sm" name="target_roles" placeholder="e.g. nurse,doctor,pharmacist">
+                        <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Comma-separated role names" %}</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="requires_ack" name="requires_ack" value="1">
+                            <label class="form-check-label" for="requires_ack" style="font-size:0.82rem;">{% trans "Require acknowledgment" %}</label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="attachment" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Attachment" %}</label>
+                        <input type="file" class="form-control form-control-sm" id="attachment" name="attachment">
+                    </div>
+                    <div class="mb-3">
+                        <label for="status" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Status" %}</label>
+                        <select class="form-select form-select-sm" id="status" name="status">
+                            <option value="draft">{% trans "Save as Draft" %}</option>
+                            <option value="published">{% trans "Publish Now" %}</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-megaphone me-1"></i> {% trans "Create Announcement" %}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Existing announcements -->
+    <div class="col-lg-7">
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">{% trans "Recent Announcements" %}</div>
+        {% if announcements %}
+        <div class="list-group" style="border-radius:14px;overflow:hidden;">
+            {% for ann in announcements %}
+            <div class="list-group-item d-flex align-items-start gap-3 py-3 px-4" style="border-bottom:1px solid #f0f4f8;">
+                <div style="width:36px;height:36px;border-radius:10px;background:#0A4D6815;color:#0A4D68;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                    <i class="bi bi-megaphone-fill" style="font-size:0.9rem;"></i>
+                </div>
+                <div class="flex-grow-1" style="min-width:0;">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span style="font-weight:700;font-size:0.85rem;color:#0d1b2a;">{{ ann.title }}</span>
+                        <span class="badge {% if ann.status == 'published' %}bg-success{% elif ann.status == 'draft' %}bg-secondary{% elif ann.status == 'expired' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}" style="font-size:0.6rem;">{{ ann.get_status_display }}</span>
+                    </div>
+                    <div style="font-size:0.78rem;color:#4a6b7c;margin-top:2px;">{{ ann.body|truncatewords:20 }}</div>
+                    <div style="font-size:0.68rem;color:#9ab4c0;margin-top:3px;">
+                        {{ ann.created_at|date:"d M Y" }}
+                        {% if ann.requires_ack %}<span class="ms-2"><i class="bi bi-check2-square"></i> {{ ann.acknowledgments.count }} {% trans "acks" %}</span>{% endif %}
+                        <span class="ms-2">{{ ann.get_audience_display }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card" style="border-radius:14px;">
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-megaphone fs-2 d-block mb-2" style="color:#cde8ef;"></i>
+                <div style="font-size:0.88rem;color:#6b7a8d;">{% trans "No announcements yet" %}</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function toggleAudienceFields() {
+    const v = document.getElementById('audience').value;
+    document.getElementById('dept-field').classList.toggle('d-none', v !== 'department');
+    document.getElementById('role-field').classList.toggle('d-none', v !== 'role');
+}
+</script>
+{% endblock %}

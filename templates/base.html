@@ -1149,9 +1149,12 @@
                         </div>
                         {% endif %}
                     </div>
-                    <div class="notif-footer">
-                        <a href="{% url 'notifications:list' %}" class="btn btn-sm btn-outline-primary w-100" style="font-size:0.8rem;" data-no-suspend>
-                            {% trans "View All Notifications" %}
+                    <div class="notif-footer d-flex gap-2">
+                        <a href="{% url 'notifications:list' %}" class="btn btn-sm btn-outline-primary flex-grow-1" style="font-size:0.78rem;" data-no-suspend>
+                            {% trans "All Notifications" %}
+                        </a>
+                        <a href="{% url 'notifications:my_tasks' %}" class="btn btn-sm btn-outline-warning flex-grow-1" style="font-size:0.78rem;" data-no-suspend>
+                            <i class="bi bi-list-task me-1"></i>{% trans "My Tasks" %}
                         </a>
                     </div>
                 </div>
@@ -1226,6 +1229,14 @@
                     <i class="bi bi-bell"></i> {% trans "Notifications" %}
                     {% if notif_unread > 0 %}
                     <span class="badge bg-danger ms-auto" style="font-size:0.65rem;padding:2px 6px;">{{ notif_unread }}</span>
+                    {% endif %}
+                </a>
+            </li>
+            <li class="nav-item-sidebar">
+                <a href="{% url 'notifications:my_tasks' %}" class="nav-link-sidebar {% block nav_tasks %}{% endblock %}">
+                    <i class="bi bi-list-task"></i> {% trans "My Tasks" %}
+                    {% if pending_leave_count > 0 %}
+                    <span class="badge ms-auto" style="font-size:0.65rem;padding:2px 6px;background:#fef3c7;color:#b45309;">{{ pending_leave_count }}</span>
                     {% endif %}
                 </a>
             </li>

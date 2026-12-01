@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{{ ann.title }} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Announcement" %}{% endblock %}
+{% block nav_notifications %}active{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'notifications:announcements' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> {% trans "Back" %}
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="card animate-in" style="max-width:760px;border-radius:16px;overflow:hidden;">
+    <!-- Header -->
+    <div style="padding:24px 28px 20px;background:#0A4D6808;border-bottom:1px solid #0A4D6820;">
+        <div class="d-flex align-items-start gap-3">
+            <div style="width:52px;height:52px;border-radius:14px;background:#0A4D6818;color:#0A4D68;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;">
+                <i class="bi bi-megaphone-fill"></i>
+            </div>
+            <div class="flex-grow-1">
+                <div style="font-size:1.1rem;font-weight:800;color:#0d1b2a;line-height:1.25;">{{ ann.title }}</div>
+                <div class="d-flex align-items-center gap-2 mt-2 flex-wrap">
+                    {% if ann.priority == 'high' %}
+                    <span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.68rem;">{% trans "Important" %}</span>
+                    {% elif ann.priority == 'critical' %}
+                    <span class="badge" style="background:#fee2e2;color:#dc2626;font-size:0.68rem;">{% trans "Critical" %}</span>
+                    {% endif %}
+                    {% if ann.author %}
+                    <span style="font-size:0.75rem;color:#6b7a8d;"><i class="bi bi-person me-1"></i>{{ ann.author.get_full_name }}</span>
+                    {% endif %}
+                    <span style="font-size:0.75rem;color:#9ab4c0;"><i class="bi bi-clock me-1"></i>{{ ann.created_at|date:"d F Y, H:i" }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Body -->
+    <div class="card-body p-4">
+        <div style="font-size:0.95rem;color:#1e3a4a;line-height:1.75;white-space:pre-line;">{{ ann.body }}</div>
+
+        {% if ann.attachment %}
+        <div class="mt-4 p-3 rounded-3" style="background:#f8fafc;border:1px solid #e8edf2;">
+            <i class="bi bi-paperclip me-1" style="color:#0A4D68;"></i>
+            <a href="{{ ann.attachment.url }}" class="text-decoration-none" style="font-size:0.85rem;font-weight:600;color:#0A4D68;">{% trans "Download Attachment" %}</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <div class="card-footer d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#fafbfc;padding:14px 24px;">
+        {% if ann.requires_ack %}
+            {% if acked %}
+            <div style="font-size:0.82rem;color:#059669;font-weight:600;">
+                <i class="bi bi-check-circle-fill me-1"></i> {% trans "You have acknowledged this announcement" %}
+            </div>
+            {% else %}
+            <div style="font-size:0.82rem;color:#b45309;">
+                <i class="bi bi-exclamation-circle me-1"></i> {% trans "This announcement requires your acknowledgment" %}
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="bi bi-check-lg me-1"></i> {% trans "Acknowledge" %}
+                </button>
+            </form>
+            {% endif %}
+        {% else %}
+        <div style="font-size:0.78rem;color:#9ab4c0;">
+            {% if ann.expires_at %}
+            <i class="bi bi-calendar-x me-1"></i> {% blocktrans with date=ann.expires_at|date:"d M Y" %}Expires: {{ date }}{% endblocktrans %}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if ack_count is not None %}
+        <div style="font-size:0.75rem;color:#6b7a8d;">
+            <i class="bi bi-people me-1"></i> {% blocktrans with count=ack_count %}{{ count }} acknowledgment(s){% endblocktrans %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

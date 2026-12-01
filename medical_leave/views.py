@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.urls import reverse
 from django.utils import timezone
 from django.http import Http404
 
@@ -104,8 +105,8 @@ def issue(request):
                             'Medical Sick Leave — Endorsement Required',
                             f'{patient.get_full_name()} has been issued a medical sick leave '
                             f'({sl.start_date} → {sl.end_date}). Please log in to endorse.',
-                            'leave',
-                            f'/medical-leave/{sl.pk}/endorse/line-manager/',
+                            notification_type='leave_submitted',
+                            url=reverse('medical_leave:lm_endorse', kwargs={'pk': sl.pk}),
                         )
                     # Notify the employee themselves
                     notify(
@@ -113,8 +114,8 @@ def issue(request):
                         'Medical Sick Leave Issued',
                         f'A medical sick leave has been issued for you by Dr. {emp.get_full_name()} '
                         f'from {sl.start_date} to {sl.end_date} ({sl.days_count} day(s)).',
-                        'leave',
-                        f'/medical-leave/{sl.pk}/view/',
+                        notification_type='leave_submitted',
+                        url=reverse('medical_leave:detail', kwargs={'pk': sl.pk}),
                     )
                     from dashboard.models import AuditLog
                     AuditLog.log(
@@ -250,8 +251,8 @@ def lm_endorse(request, pk):
                     'Medical Sick Leave — HR Endorsement Required',
                     f'{sl.employee.get_full_name()} sick leave endorsed by Line Manager. '
                     f'Please log in to complete HR endorsement.',
-                    'leave',
-                    f'/medical-leave/{sl.pk}/endorse/hr/',
+                    notification_type='leave_submitted',
+                    url=reverse('medical_leave:hr_endorse', kwargs={'pk': sl.pk}),
                 )
             from dashboard.models import AuditLog
             AuditLog.log(
@@ -268,8 +269,8 @@ def lm_endorse(request, pk):
                 sl.employee.user,
                 'Medical Sick Leave — Not Endorsed by Line Manager',
                 f'Your medical sick leave ({sl.start_date} → {sl.end_date}) was not endorsed by your Line Manager.',
-                'leave',
-                f'/medical-leave/{sl.pk}/view/',
+                notification_type='leave_rejected',
+                url=reverse('medical_leave:detail', kwargs={'pk': sl.pk}),
             )
             from dashboard.models import AuditLog
             AuditLog.log(
@@ -335,8 +336,8 @@ def hr_endorse(request, pk):
                 sl.employee.user,
                 'Medical Sick Leave Fully Endorsed',
                 f'Your medical sick leave ({sl.start_date} → {sl.end_date}) has been fully endorsed.',
-                'leave',
-                f'/medical-leave/{sl.pk}/view/',
+                notification_type='leave_approved',
+                url=reverse('medical_leave:detail', kwargs={'pk': sl.pk}),
             )
             from dashboard.models import AuditLog
             AuditLog.log(
@@ -353,8 +354,8 @@ def hr_endorse(request, pk):
                 sl.employee.user,
                 'Medical Sick Leave — Not Endorsed by HR',
                 f'Your medical sick leave ({sl.start_date} → {sl.end_date}) was not endorsed by HR.',
-                'leave',
-                f'/medical-leave/{sl.pk}/view/',
+                notification_type='leave_rejected',
+                url=reverse('medical_leave:detail', kwargs={'pk': sl.pk}),
             )
             from dashboard.models import AuditLog
             AuditLog.log(

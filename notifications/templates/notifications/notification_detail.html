@@ -25,6 +25,17 @@
                     <span class="badge" style="background:{{ notif.badge_color }}22;color:{{ notif.badge_color }};font-size:0.7rem;font-weight:600;">
                         {{ notif.get_notification_type_display }}
                     </span>
+                    {% if notif.source_module %}
+                    <span class="badge" style="background:#e8f4f8;color:#0A4D68;font-size:0.68rem;">{{ notif.module_label }}</span>
+                    {% endif %}
+                    {% if notif.priority == 'high' or notif.priority == 'critical' %}
+                    <span class="badge" style="background:{{ notif.priority_color }}15;color:{{ notif.priority_color }};font-size:0.68rem;">{{ notif.get_priority_display }}</span>
+                    {% endif %}
+                    {% if notif.action_required and not notif.action_completed %}
+                    <span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.68rem;">{% trans "Action Required" %}</span>
+                    {% elif notif.action_required and notif.action_completed %}
+                    <span class="badge" style="background:#d1fae5;color:#059669;font-size:0.68rem;"><i class="bi bi-check me-1"></i>{% trans "Completed" %}</span>
+                    {% endif %}
                     {% if notif.is_read %}
                     <span class="badge bg-light text-secondary border" style="font-size:0.68rem;">
                         <i class="bi bi-check2-all me-1"></i>{% trans "Read" %}

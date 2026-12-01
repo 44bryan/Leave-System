@@ -37,6 +37,7 @@ class Command(BaseCommand):
                 f'Your regular role and responsibilities have been restored. '
                 f'Thank you for covering during this period.',
                 notification_type='leave_approved',
+                url='/dashboard/',
             )
 
             emp.acting_role  = ''

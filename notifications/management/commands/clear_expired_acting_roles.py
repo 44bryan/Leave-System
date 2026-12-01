@@ -43,7 +43,8 @@ class Command(BaseCommand):
                         f'Acting role ended — {absent.get_full_name()} has returned',
                         f'Your acting role covering for {absent.get_full_name()} has ended. '
                         f'Your original permissions have been restored.',
-                        'leave',
+                        notification_type='leave_approved',
+                        url='/dashboard/',
                     )
                     self.stdout.write(f'Cleared acting_role for {backup.get_full_name()} (was covering {absent.get_full_name()})')
 

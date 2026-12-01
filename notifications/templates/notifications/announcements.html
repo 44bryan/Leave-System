@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Announcements" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Announcements" %}{% endblock %}
+{% block page_subtitle %}{% trans "Official communications and updates from HR" %}{% endblock %}
+{% block nav_notifications %}active{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'notifications:list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> {% trans "Notifications" %}
+</a>
+{% endblock %}
+
+{% block content %}
+{% if announcements %}
+<div class="row g-3" style="max-width:860px;">
+    {% for ann in announcements %}
+    <div class="col-12">
+        <a href="{% url 'notifications:announcement_detail' ann.pk %}" class="card animate-in text-decoration-none" style="border-radius:14px;overflow:hidden;{% if ann.priority == 'high' or ann.priority == 'critical' %}border-left:4px solid #dc2626;{% endif %}">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="bi bi-megaphone-fill" style="color:#0A4D68;font-size:1.1rem;"></i>
+                            <span style="font-weight:700;font-size:0.95rem;color:#0d1b2a;">{{ ann.title }}</span>
+                            {% if ann.priority == 'high' %}
+                            <span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.6rem;">{% trans "Important" %}</span>
+                            {% elif ann.priority == 'critical' %}
+                            <span class="badge" style="background:#fee2e2;color:#dc2626;font-size:0.6rem;">{% trans "Critical" %}</span>
+                            {% endif %}
+                            {% if ann.requires_ack and ann.pk not in acked_ids %}
+                            <span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:0.58rem;">{% trans "Acknowledgment Required" %}</span>
+                            {% elif ann.requires_ack and ann.pk in acked_ids %}
+                            <span class="badge" style="background:#d1fae5;color:#059669;font-size:0.58rem;"><i class="bi bi-check me-1"></i>{% trans "Acknowledged" %}</span>
+                            {% endif %}
+                        </div>
+                        <div style="font-size:0.82rem;color:#4a6b7c;line-height:1.5;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">
+                            {{ ann.body|truncatewords:40 }}
+                        </div>
+                        <div class="mt-2" style="font-size:0.7rem;color:#9ab4c0;">
+                            {% if ann.author %}<i class="bi bi-person me-1"></i>{{ ann.author.get_full_name }}{% endif %}
+                            <i class="bi bi-clock ms-2 me-1"></i>{{ ann.created_at|date:"d M Y" }}
+                            {% if ann.attachment %}<i class="bi bi-paperclip ms-2"></i>{% endif %}
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0 d-none d-md-block">
+                        <span style="color:#9ab4c0;font-size:1.2rem;"><i class="bi bi-chevron-right"></i></span>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card animate-in" style="border-radius:14px;max-width:600px;">
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-megaphone fs-1 d-block mb-3" style="color:#cde8ef;"></i>
+        <div style="font-size:0.95rem;font-weight:600;color:#6b7a8d;">{% trans "No announcements" %}</div>
+        <div style="font-size:0.82rem;color:#9ab4c0;margin-top:6px;">{% trans "There are no active announcements at this time." %}</div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Notification Dashboard" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Notification Dashboard" %}{% endblock %}
+{% block page_subtitle %}{% trans "Analytics and monitoring for the notification system" %}{% endblock %}
+{% block nav_notifications %}active{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'notifications:list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> {% trans "Notifications" %}
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Summary cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <div style="font-size:1.6rem;font-weight:800;color:#0A4D68;">{{ stats.total_7d }}</div>
+                <div style="font-size:0.72rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Last 7 Days" %}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <div style="font-size:1.6rem;font-weight:800;color:#0891b2;">{{ stats.total_30d }}</div>
+                <div style="font-size:0.72rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Last 30 Days" %}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <div style="font-size:1.6rem;font-weight:800;color:#dc2626;">{{ stats.unread_total }}</div>
+                <div style="font-size:0.72rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Unread System-wide" %}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-3 text-center">
+                <div style="font-size:1.6rem;font-weight:800;color:#d97706;">{{ stats.action_pending }}</div>
+                <div style="font-size:0.72rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.05em;">{% trans "Actions Pending" %}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- By Type -->
+    <div class="col-lg-6">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "By Type (30 Days)" %}</div>
+                {% if by_type %}
+                <div class="list-group list-group-flush">
+                    {% for item in by_type %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2" style="border-color:#f0f4f8;">
+                        <span style="font-size:0.82rem;color:#0d1b2a;">{{ type_choices|default_if_none:"" }}{% for key, label in type_choices.items %}{% if key == item.notification_type %}{{ label }}{% endif %}{% endfor %}{% if not type_choices %}{{ item.notification_type }}{% endif %}</span>
+                        <span class="badge" style="background:#e8f4f8;color:#0A4D68;font-size:0.72rem;">{{ item.cnt }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-muted text-center py-3" style="font-size:0.82rem;">{% trans "No data" %}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- By Module -->
+    <div class="col-lg-6">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "By Module (30 Days)" %}</div>
+                {% if by_module %}
+                <div class="list-group list-group-flush">
+                    {% for item in by_module %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2" style="border-color:#f0f4f8;">
+                        <span style="font-size:0.82rem;color:#0d1b2a;">{% for key, label in module_choices.items %}{% if key == item.source_module %}{{ label }}{% endif %}{% endfor %}{% if not module_choices %}{{ item.source_module }}{% endif %}</span>
+                        <span class="badge" style="background:#e8f4f8;color:#0A4D68;font-size:0.72rem;">{{ item.cnt }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-muted text-center py-3" style="font-size:0.82rem;">{% trans "No data" %}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Top unread users -->
+    <div class="col-lg-6">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "Top 10 Users With Unread" %}</div>
+                {% if top_unread %}
+                <div class="list-group list-group-flush">
+                    {% for u in top_unread %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2" style="border-color:#f0f4f8;">
+                        <span style="font-size:0.82rem;color:#0d1b2a;">{{ u.recipient__first_name }} {{ u.recipient__last_name }} <span style="color:#9ab4c0;font-size:0.72rem;">({{ u.recipient__username }})</span></span>
+                        <span class="badge bg-danger" style="font-size:0.72rem;">{{ u.cnt }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-muted text-center py-3" style="font-size:0.82rem;">{% trans "Everyone is caught up!" %}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Announcement stats -->
+    <div class="col-lg-6">
+        <div class="card animate-in" style="border-radius:14px;">
+            <div class="card-body p-4">
+                <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "Announcements" %}</div>
+                <div class="row g-3 text-center">
+                    <div class="col-4">
+                        <div style="font-size:1.3rem;font-weight:800;color:#0A4D68;">{{ ann_stats.total }}</div>
+                        <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Total" %}</div>
+                    </div>
+                    <div class="col-4">
+                        <div style="font-size:1.3rem;font-weight:800;color:#059669;">{{ ann_stats.published }}</div>
+                        <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Published" %}</div>
+                    </div>
+                    <div class="col-4">
+                        <div style="font-size:1.3rem;font-weight:800;color:#7c3aed;">{{ ann_stats.ack_total }}</div>
+                        <div style="font-size:0.68rem;color:#9ab4c0;">{% trans "Acks" %}</div>
+                    </div>
+                </div>
+                <div class="mt-3 text-center">
+                    <a href="{% url 'notifications:announcement_manage' %}" class="btn btn-outline-primary btn-sm" style="font-size:0.78rem;">
+                        <i class="bi bi-megaphone me-1"></i> {% trans "Manage Announcements" %}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -2126,6 +2126,7 @@ def acting_role_assign(request):
         f'During this period you will receive and be able to act on all responsibilities '
         f'associated with this role. Please log in to review any pending items.',
         notification_type='leave_approved',
+        url=reverse('dashboard:home'),
     )
 
     messages.success(request, f"{target.get_full_name()} assigned as {role_label} until {end_date}.")
@@ -2166,6 +2167,7 @@ def acting_role_remove(request, pk):
         f'Your acting assignment as {old_role} has been ended by HR. '
         f'Your regular role and responsibilities have been restored.',
         notification_type='leave_approved',
+        url=reverse('dashboard:home'),
     )
 
     messages.success(request, f"Acting role removed for {target.get_full_name()}.")

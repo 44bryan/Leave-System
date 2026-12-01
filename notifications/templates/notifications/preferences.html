@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Notification Preferences" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Notification Preferences" %}{% endblock %}
+{% block page_subtitle %}{% trans "Control how and when you receive notifications" %}{% endblock %}
+{% block nav_notifications %}active{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'notifications:list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> {% trans "Back" %}
+</a>
+{% endblock %}
+
+{% block content %}
+<form method="post" style="max-width:720px;">
+    {% csrf_token %}
+
+    <!-- Delivery channels -->
+    <div class="card animate-in mb-4" style="border-radius:14px;">
+        <div class="card-body p-4">
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "Delivery Channels" %}</div>
+
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" id="email_enabled" name="email_enabled" value="1" {% if prefs.email_enabled %}checked{% endif %}>
+                <label class="form-check-label" for="email_enabled" style="font-size:0.88rem;font-weight:600;color:#0d1b2a;">
+                    <i class="bi bi-envelope me-1" style="color:#0A4D68;"></i> {% trans "Email Notifications" %}
+                </label>
+                <div style="font-size:0.75rem;color:#9ab4c0;margin-left:26px;">{% trans "Receive notifications via email" %}</div>
+            </div>
+
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" id="whatsapp_enabled" name="whatsapp_enabled" value="1" {% if prefs.whatsapp_enabled %}checked{% endif %}>
+                <label class="form-check-label" for="whatsapp_enabled" style="font-size:0.88rem;font-weight:600;color:#0d1b2a;">
+                    <i class="bi bi-whatsapp me-1" style="color:#25d366;"></i> {% trans "WhatsApp Notifications" %}
+                </label>
+                <div style="font-size:0.75rem;color:#9ab4c0;margin-left:26px;">{% trans "Receive notifications via WhatsApp" %}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category toggles -->
+    <div class="card animate-in mb-4" style="border-radius:14px;">
+        <div class="card-body p-4">
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "Notification Categories" %}</div>
+            <div style="font-size:0.75rem;color:#9ab4c0;margin-bottom:16px;">{% trans "Toggle categories you want to receive. Critical and action-required notifications are always delivered." %}</div>
+
+            <div class="row g-3">
+                {% with categories="cat_leave:Leave:bi-calendar-plus,cat_appraisal:Appraisals:bi-clipboard-check,cat_contract:Contracts:bi-file-earmark-text,cat_discipline:Discipline:bi-exclamation-triangle,cat_payroll:Payroll:bi-cash-stack,cat_recognition:Recognition:bi-award,cat_announcement:Announcements:bi-megaphone,cat_birthday:Birthday Greetings:bi-cake2,cat_reminder:Action Reminders:bi-alarm" %}
+                {% for cat_item in categories|cut:" " %}
+                {% endfor %}
+                {% endwith %}
+
+                <div class="col-sm-6">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_leave" name="cat_leave" value="1" {% if prefs.cat_leave %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_leave" style="font-size:0.84rem;"><i class="bi bi-calendar-plus me-1" style="color:#0A4D68;"></i> {% trans "Leave" %}</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_appraisal" name="cat_appraisal" value="1" {% if prefs.cat_appraisal %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_appraisal" style="font-size:0.84rem;"><i class="bi bi-clipboard-check me-1" style="color:#0891b2;"></i> {% trans "Appraisals" %}</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_contract" name="cat_contract" value="1" {% if prefs.cat_contract %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_contract" style="font-size:0.84rem;"><i class="bi bi-file-earmark-text me-1" style="color:#7c3aed;"></i> {% trans "Contracts" %}</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_discipline" name="cat_discipline" value="1" {% if prefs.cat_discipline %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_discipline" style="font-size:0.84rem;"><i class="bi bi-exclamation-triangle me-1" style="color:#d97706;"></i> {% trans "Discipline" %}</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_payroll" name="cat_payroll" value="1" {% if prefs.cat_payroll %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_payroll" style="font-size:0.84rem;"><i class="bi bi-cash-stack me-1" style="color:#059669;"></i> {% trans "Payroll" %}</label>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_recognition" name="cat_recognition" value="1" {% if prefs.cat_recognition %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_recognition" style="font-size:0.84rem;"><i class="bi bi-award me-1" style="color:#7c3aed;"></i> {% trans "Recognition" %}</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_announcement" name="cat_announcement" value="1" {% if prefs.cat_announcement %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_announcement" style="font-size:0.84rem;"><i class="bi bi-megaphone me-1" style="color:#0A4D68;"></i> {% trans "Announcements" %}</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_birthday" name="cat_birthday" value="1" {% if prefs.cat_birthday %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_birthday" style="font-size:0.84rem;"><i class="bi bi-cake2 me-1" style="color:#f59e0b;"></i> {% trans "Birthday Greetings" %}</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cat_reminder" name="cat_reminder" value="1" {% if prefs.cat_reminder %}checked{% endif %}>
+                        <label class="form-check-label" for="cat_reminder" style="font-size:0.84rem;"><i class="bi bi-alarm me-1" style="color:#d97706;"></i> {% trans "Action Reminders" %}</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiet hours & language -->
+    <div class="card animate-in mb-4" style="border-radius:14px;">
+        <div class="card-body p-4">
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:14px;">{% trans "Quiet Hours & Language" %}</div>
+            <div style="font-size:0.75rem;color:#9ab4c0;margin-bottom:16px;">{% trans "Suppress non-critical external notifications during quiet hours." %}</div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-4">
+                    <label for="quiet_start" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Quiet Start" %}</label>
+                    <input type="time" class="form-control form-control-sm" id="quiet_start" name="quiet_start" value="{% if prefs.quiet_start %}{{ prefs.quiet_start|time:'H:i' }}{% endif %}" placeholder="20:00">
+                </div>
+                <div class="col-sm-4">
+                    <label for="quiet_end" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Quiet End" %}</label>
+                    <input type="time" class="form-control form-control-sm" id="quiet_end" name="quiet_end" value="{% if prefs.quiet_end %}{{ prefs.quiet_end|time:'H:i' }}{% endif %}" placeholder="07:00">
+                </div>
+                <div class="col-sm-4">
+                    <label for="preferred_language" class="form-label" style="font-size:0.82rem;font-weight:600;">{% trans "Language" %}</label>
+                    <select class="form-select form-select-sm" id="preferred_language" name="preferred_language">
+                        <option value="en" {% if prefs.preferred_language == 'en' %}selected{% endif %}>English</option>
+                        <option value="fr" {% if prefs.preferred_language == 'fr' %}selected{% endif %}>French</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2">
+        <a href="{% url 'notifications:list' %}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i> {% trans "Save Preferences" %}</button>
+    </div>
+</form>
+{% endblock %}

@@ -1,72 +1,154 @@
 {% extends 'base.html' %}
 {% load i18n %}
-{% block title %}{% trans "Notifications" %} — AEF HRM{% endblock %}
-{% block page_title %}{% trans "Notifications" %}{% endblock %}
+{% block title %}{% trans "Notification Centre" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "Notification Centre" %}{% endblock %}
+{% block page_subtitle %}{% trans "All your notifications, alerts, and updates" %}{% endblock %}
 {% block nav_notifications %}active{% endblock %}
 
 {% block topbar_actions %}
-{% with unread_count=notifications|length %}
-<form method="post" action="{% url 'notifications:mark_all_read' %}" class="d-inline">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-outline-primary btn-sm d-none d-sm-inline-flex">
-        <i class="bi bi-check2-all me-1"></i> {% trans "Mark All Read" %}
-    </button>
-</form>
-{% endwith %}
+<div class="d-flex gap-2">
+    <a href="{% url 'notifications:my_tasks' %}" class="btn btn-outline-primary btn-sm d-none d-sm-inline-flex">
+        <i class="bi bi-list-task me-1"></i> {% trans "My Tasks" %}
+    </a>
+    <form method="post" action="{% url 'notifications:mark_all_read' %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary btn-sm d-none d-sm-inline-flex">
+            <i class="bi bi-check2-all me-1"></i> {% trans "Mark All Read" %}
+        </button>
+    </form>
+</div>
 {% endblock %}
 
 {% block content %}
-<div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:12px;">
-    <i class="bi bi-bell me-1"></i> {% trans "All Notifications" %}
-    {% if notif_unread > 0 %}
-    <span class="badge bg-danger ms-1">{{ notif_unread }} {% trans "unread" %}</span>
-    {% endif %}
-</div>
+<div class="row g-4">
+    <!-- Sidebar filters -->
+    <div class="col-lg-3 d-none d-lg-block">
+        <div class="card animate-in" style="border-radius:14px;position:sticky;top:90px;">
+            <div class="card-body p-3">
+                <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:8px;">{% trans "Filter" %}</div>
+                <a href="?tab=all" class="d-flex align-items-center justify-content-between px-3 py-2 rounded-3 text-decoration-none mb-1" style="font-size:0.85rem;color:{% if tab == 'all' %}#0A4D68{% else %}#6b7a8d{% endif %};background:{% if tab == 'all' %}#e8f4f8{% else %}transparent{% endif %};font-weight:{% if tab == 'all' %}700{% else %}400{% endif %};">
+                    <span><i class="bi bi-bell me-2"></i>{% trans "All" %}</span>
+                    <span class="badge" style="background:#e2e8f0;color:#4a6b7c;font-size:0.7rem;">{{ tab_counts.all }}</span>
+                </a>
+                <a href="?tab=unread" class="d-flex align-items-center justify-content-between px-3 py-2 rounded-3 text-decoration-none mb-1" style="font-size:0.85rem;color:{% if tab == 'unread' %}#0A4D68{% else %}#6b7a8d{% endif %};background:{% if tab == 'unread' %}#e8f4f8{% else %}transparent{% endif %};font-weight:{% if tab == 'unread' %}700{% else %}400{% endif %};">
+                    <span><i class="bi bi-envelope me-2"></i>{% trans "Unread" %}</span>
+                    {% if tab_counts.unread > 0 %}<span class="badge bg-danger" style="font-size:0.7rem;">{{ tab_counts.unread }}</span>{% endif %}
+                </a>
+                <a href="?tab=action" class="d-flex align-items-center justify-content-between px-3 py-2 rounded-3 text-decoration-none mb-1" style="font-size:0.85rem;color:{% if tab == 'action' %}#0A4D68{% else %}#6b7a8d{% endif %};background:{% if tab == 'action' %}#e8f4f8{% else %}transparent{% endif %};font-weight:{% if tab == 'action' %}700{% else %}400{% endif %};">
+                    <span><i class="bi bi-lightning me-2"></i>{% trans "Action Required" %}</span>
+                    {% if tab_counts.action > 0 %}<span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.7rem;">{{ tab_counts.action }}</span>{% endif %}
+                </a>
+                <a href="?tab=archived" class="d-flex align-items-center justify-content-between px-3 py-2 rounded-3 text-decoration-none mb-1" style="font-size:0.85rem;color:{% if tab == 'archived' %}#0A4D68{% else %}#6b7a8d{% endif %};background:{% if tab == 'archived' %}#e8f4f8{% else %}transparent{% endif %};font-weight:{% if tab == 'archived' %}700{% else %}400{% endif %};">
+                    <span><i class="bi bi-archive me-2"></i>{% trans "Archived" %}</span>
+                    {% if tab_counts.archived > 0 %}<span class="badge" style="background:#e2e8f0;color:#4a6b7c;font-size:0.7rem;">{{ tab_counts.archived }}</span>{% endif %}
+                </a>
 
-<div class="card animate-in" style="border-radius:14px;overflow:hidden;">
-    {% if notifications %}
-    <div class="list-group list-group-flush">
-        {% for n in notifications %}
-        <a href="{% url 'notifications:mark_read' n.pk %}"
-           class="list-group-item list-group-item-action d-flex align-items-start gap-3 py-3 px-4"
-           {% if not n.is_read %}style="background:#f0f9fb;"{% endif %}>
-            <div style="width:42px;height:42px;border-radius:11px;background:{{ n.badge_color }}20;color:{{ n.badge_color }};display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;margin-top:2px;">
-                <i class="bi {{ n.icon }}"></i>
+                <hr style="margin:12px 0;border-color:#e8edf2;">
+
+                <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:#9ab4c0;font-weight:700;margin-bottom:8px;">{% trans "By Module" %}</div>
+                {% for mc in module_counts %}
+                <a href="?tab={{ tab }}&module={{ mc.source_module }}" class="d-flex align-items-center justify-content-between px-3 py-1 rounded-3 text-decoration-none mb-1" style="font-size:0.8rem;color:{% if current_module == mc.source_module %}#0A4D68{% else %}#6b7a8d{% endif %};background:{% if current_module == mc.source_module %}#e8f4f8{% else %}transparent{% endif %};">
+                    <span>{{ mc.source_module|title }}</span>
+                    <span class="badge" style="background:#e2e8f0;color:#4a6b7c;font-size:0.65rem;">{{ mc.cnt }}</span>
+                </a>
+                {% endfor %}
+                {% if current_module %}<a href="?tab={{ tab }}" class="d-block text-center mt-2" style="font-size:0.75rem;color:#2db4c3;">{% trans "Clear filter" %}</a>{% endif %}
+
+                <hr style="margin:12px 0;border-color:#e8edf2;">
+                <form method="post" action="{% url 'notifications:archive_all_read' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100" style="font-size:0.78rem;"><i class="bi bi-archive me-1"></i> {% trans "Archive All Read" %}</button>
+                </form>
+                <a href="{% url 'notifications:preferences' %}" class="btn btn-sm btn-outline-primary w-100 mt-2" style="font-size:0.78rem;"><i class="bi bi-gear me-1"></i> {% trans "Preferences" %}</a>
             </div>
-            <div class="flex-grow-1" style="min-width:0;">
-                <div class="d-flex justify-content-between align-items-start gap-2">
-                    <div style="font-weight:{% if not n.is_read %}700{% else %}500{% endif %};font-size:0.875rem;color:#0d1b2a;">
-                        {{ n.title }}
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                        {% if not n.is_read %}
-                        <span style="width:8px;height:8px;background:#2db4c3;border-radius:50%;display:inline-block;flex-shrink:0;"></span>
-                        {% endif %}
-                        <span style="font-size:0.72rem;color:#9ab4c0;white-space:nowrap;">{% blocktrans with when=n.created_at|timesince %}{{ when }} ago{% endblocktrans %}</span>
-                    </div>
-                </div>
-                <div style="font-size:0.82rem;color:#4a6b7c;margin-top:3px;line-height:1.45;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">{{ n.message }}</div>
-                <div style="font-size:0.7rem;color:#9ab4c0;margin-top:5px;">
-                    <i class="bi bi-clock me-1"></i>{{ n.created_at|date:"d M Y, H:i" }}
-                    &nbsp;·&nbsp;
-                    <span class="badge" style="background:{{ n.badge_color }}20;color:{{ n.badge_color }};font-size:0.65rem;">
-                        {{ n.get_notification_type_display }}
-                    </span>
-                    {% if n.url %}
-                    &nbsp;·&nbsp;
-                    <span style="color:#2db4c3;"><i class="bi bi-box-arrow-up-right" style="font-size:0.65rem;"></i> {% trans "has link" %}</span>
+        </div>
+    </div>
+
+    <!-- Mobile tab bar -->
+    <div class="col-12 d-lg-none">
+        <div class="d-flex gap-2 overflow-auto pb-2">
+            <a href="?tab=all" class="btn btn-sm {% if tab == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "All" %} ({{ tab_counts.all }})</a>
+            <a href="?tab=unread" class="btn btn-sm {% if tab == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "Unread" %} {% if tab_counts.unread > 0 %}({{ tab_counts.unread }}){% endif %}</a>
+            <a href="?tab=action" class="btn btn-sm {% if tab == 'action' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "Action" %} {% if tab_counts.action > 0 %}({{ tab_counts.action }}){% endif %}</a>
+            <a href="?tab=archived" class="btn btn-sm {% if tab == 'archived' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "Archived" %}</a>
+            <a href="{% url 'notifications:my_tasks' %}" class="btn btn-sm btn-outline-primary" style="white-space:nowrap;font-size:0.8rem;"><i class="bi bi-list-task me-1"></i>{% trans "Tasks" %}</a>
+        </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="col-lg-9">
+        <!-- Search bar -->
+        <form method="get" class="mb-3">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            {% if current_module %}<input type="hidden" name="module" value="{{ current_module }}">{% endif %}
+            <div class="input-group">
+                <span class="input-group-text" style="background:#f8fafc;border-right:0;"><i class="bi bi-search" style="color:#9ab4c0;"></i></span>
+                <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="{% trans 'Search notifications...' %}" style="border-left:0;font-size:0.88rem;">
+                {% if search_query %}<a href="?tab={{ tab }}" class="btn btn-outline-secondary" style="font-size:0.85rem;">{% trans "Clear" %}</a>{% endif %}
+            </div>
+        </form>
+
+        <div class="card animate-in" style="border-radius:14px;overflow:hidden;">
+            {% if notifications %}
+            <div class="list-group list-group-flush">
+                {% for n in notifications %}
+                <div class="list-group-item d-flex align-items-start gap-3 py-3 px-3 px-md-4" style="{% if not n.is_read %}background:#f0f9fb;{% endif %}border-bottom:1px solid #f0f4f8;">
+                    <a href="{% url 'notifications:mark_read' n.pk %}" class="d-flex align-items-start gap-3 text-decoration-none flex-grow-1" style="min-width:0;">
+                        <div style="width:40px;height:40px;border-radius:10px;background:{{ n.badge_color }}20;color:{{ n.badge_color }};display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex-shrink:0;margin-top:2px;">
+                            <i class="bi {{ n.icon }}"></i>
+                        </div>
+                        <div class="flex-grow-1" style="min-width:0;">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div style="font-weight:{% if not n.is_read %}700{% else %}500{% endif %};font-size:0.85rem;color:#0d1b2a;">
+                                    {{ n.title }}
+                                    {% if n.action_required and not n.action_completed %}
+                                    <span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.58rem;vertical-align:middle;margin-left:3px;">{% trans "ACTION" %}</span>
+                                    {% endif %}
+                                    {% if n.priority == 'high' or n.priority == 'critical' %}
+                                    <span class="badge" style="background:{{ n.priority_color }}15;color:{{ n.priority_color }};font-size:0.58rem;vertical-align:middle;">{{ n.get_priority_display }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    {% if not n.is_read %}<span style="width:7px;height:7px;background:#2db4c3;border-radius:50%;display:inline-block;"></span>{% endif %}
+                                    <span style="font-size:0.7rem;color:#9ab4c0;white-space:nowrap;">{{ n.created_at|timesince }} {% trans "ago" %}</span>
+                                </div>
+                            </div>
+                            <div style="font-size:0.8rem;color:#4a6b7c;margin-top:2px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">{{ n.message }}</div>
+                            <div style="font-size:0.68rem;color:#9ab4c0;margin-top:4px;">
+                                <span class="badge" style="background:{{ n.badge_color }}15;color:{{ n.badge_color }};font-size:0.62rem;">{{ n.get_notification_type_display }}</span>
+                                {% if n.source_module %}<span class="ms-1">{{ n.module_label }}</span>{% endif %}
+                                {% if n.url %}<span class="ms-1" style="color:#2db4c3;"><i class="bi bi-box-arrow-up-right" style="font-size:0.6rem;"></i></span>{% endif %}
+                            </div>
+                        </div>
+                    </a>
+                    {% if tab == 'archived' %}
+                    <form method="post" action="{% url 'notifications:unarchive' n.pk %}" class="flex-shrink-0 d-none d-md-block">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="{% trans 'Restore' %}" style="padding:2px 7px;"><i class="bi bi-arrow-counterclockwise" style="font-size:0.72rem;"></i></button>
+                    </form>
+                    {% else %}
+                    <form method="post" action="{% url 'notifications:archive' n.pk %}" class="flex-shrink-0 d-none d-md-block">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="{% trans 'Archive' %}" style="padding:2px 7px;"><i class="bi bi-archive" style="font-size:0.72rem;"></i></button>
+                    </form>
                     {% endif %}
                 </div>
+                {% endfor %}
             </div>
-        </a>
-        {% endfor %}
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-bell-slash fs-1 d-block mb-3" style="color:#cde8ef;"></i>
+                <div style="font-size:0.95rem;font-weight:600;color:#6b7a8d;">
+                    {% if tab == 'unread' %}{% trans "No unread notifications" %}
+                    {% elif tab == 'action' %}{% trans "No pending actions" %}
+                    {% elif tab == 'archived' %}{% trans "No archived notifications" %}
+                    {% elif search_query %}{% trans "No results found" %}
+                    {% else %}{% trans "No notifications yet" %}{% endif %}
+                </div>
+                <div style="font-size:0.82rem;color:#9ab4c0;margin-top:6px;">{% trans "You'll see leave updates, approvals, and HR communications here." %}</div>
+            </div>
+            {% endif %}
+        </div>
     </div>
-    {% else %}
-    <div class="text-center py-5 text-muted">
-        <i class="bi bi-bell-slash fs-1 d-block mb-3" style="color:#cde8ef;"></i>
-        <div style="font-size:0.95rem;font-weight:600;color:#6b7a8d;">{% trans "No notifications yet" %}</div>
-        <div style="font-size:0.82rem;color:#9ab4c0;margin-top:6px;">{% trans "You'll see leave updates, discipline notices, and contract changes here." %}</div>
-    </div>
-    {% endif %}
 </div>
 {% endblock %}
