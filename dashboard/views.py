@@ -2642,6 +2642,82 @@ def analytics_dashboard(request):
     ]).count()
     total_cancelled = all_year.filter(status=LeaveRequest.STATUS_CANCELLED).count()
 
+    # ── 6. Approval turnaround time (avg days from submit to final approval) ──
+    from django.db.models import F, Avg, ExpressionWrapper, DurationField
+    approved_with_dates = base_qs.filter(
+        director_action_date__isnull=False,
+    ).annotate(
+        turnaround=ExpressionWrapper(
+            F('director_action_date') - F('created_at'),
+            output_field=DurationField()
+        )
+    )
+    avg_turnaround = approved_with_dates.aggregate(avg=Avg('turnaround'))['avg']
+    avg_turnaround_days = round(avg_turnaround.total_seconds() / 86400, 1) if avg_turnaround else None
+
+    # ── 7. Leave pattern detection (Monday/Friday clustering) ─────────
+    approved_leaves = base_qs.select_related('employee')
+    mon_fri_count = 0
+    total_leave_count = approved_leaves.count()
+    for lr in approved_leaves.only('start_date', 'end_date'):
+        if lr.start_date.weekday() == 0 or lr.end_date.weekday() == 4:
+            mon_fri_count += 1
+    mon_fri_pct = round((mon_fri_count / total_leave_count) * 100, 1) if total_leave_count else 0
+
+    # ── 8. Top leave takers ──────────────────────────────────────────
+    top_takers = (
+        base_qs.filter(leave_type__is_deductible=True)
+        .values('employee__user__first_name', 'employee__user__last_name',
+                'employee__department__name', 'employee__pk')
+        .annotate(total=Sum('total_days'))
+        .order_by('-total')[:10]
+    )
+
+    # ── 9. Department overlap alerts (any day with >50% dept absent) ──
+    from collections import defaultdict
+    overlap_alerts = []
+    dept_emp_counts = {
+        d['department__name']: d['cnt']
+        for d in Employee.objects.filter(is_active=True).values('department__name').annotate(cnt=Count('id'))
+        if d['department__name']
+    }
+    # Check current month ± 1 month for overlap
+    today = date.today()
+    check_start = today.replace(day=1)
+    check_end = (check_start + timedelta(days=62)).replace(day=1) - timedelta(days=1)
+    overlap_leaves = LeaveRequest.objects.filter(
+        status=LeaveRequest.STATUS_APPROVED,
+        start_date__lte=check_end,
+        end_date__gte=check_start,
+    ).select_related('employee__department')
+    # Build day-by-day department absence counts
+    dept_day_counts = defaultdict(lambda: defaultdict(int))
+    for lr in overlap_leaves:
+        if not lr.employee.department:
+            continue
+        dept_name = lr.employee.department.name
+        d = max(lr.start_date, check_start)
+        end = min(lr.end_date, check_end)
+        while d <= end:
+            if d.weekday() < 5:
+                dept_day_counts[dept_name][d] += 1
+            d += timedelta(days=1)
+    for dept_name, day_map in dept_day_counts.items():
+        total_emp = dept_emp_counts.get(dept_name, 0)
+        if total_emp < 2:
+            continue
+        for d, absent_count in day_map.items():
+            pct = round((absent_count / total_emp) * 100)
+            if pct >= 50:
+                overlap_alerts.append({
+                    'department': dept_name,
+                    'date': d,
+                    'absent': absent_count,
+                    'total': total_emp,
+                    'pct': pct,
+                })
+    overlap_alerts.sort(key=lambda x: x['date'])
+
     departments = Department.objects.all().order_by('name')
     _earliest_leave = LeaveRequest.objects.order_by('start_date').values_list('start_date__year', flat=True).first()
     _start_year = min(_earliest_leave or date.today().year, date.today().year)
@@ -2668,6 +2744,13 @@ def analytics_dashboard(request):
         'sick_dept_labels_json':  json.dumps(sick_dept_labels),
         'sick_dept_data_json':    json.dumps(sick_dept_data),
         'absenteeism_rate_json':  json.dumps(absenteeism_rate),
+        # Workforce insights
+        'avg_turnaround_days':    avg_turnaround_days,
+        'mon_fri_pct':            mon_fri_pct,
+        'mon_fri_count':          mon_fri_count,
+        'total_leave_count':      total_leave_count,
+        'top_takers':             top_takers,
+        'overlap_alerts':         overlap_alerts,
     })
 
 # ── Discipline Analytics Dashboard ───────────────────────────────────────────

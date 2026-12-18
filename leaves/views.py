@@ -2541,7 +2541,11 @@ def set_leave_entitlement(request):
             f"Leave entitlement for {target.get_full_name()} ({year}) set to {days} days."
         )
 
-    return redirect(request.POST.get('next') or 'dashboard:tracker')
+    from django.utils.http import url_has_allowed_host_and_scheme
+    next_url = request.POST.get('next', '')
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        return redirect(next_url)
+    return redirect('dashboard:tracker')
 
 
 # ── Leave Consultation (Private Seek-Guidance) ────────────────────────────────

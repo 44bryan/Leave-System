@@ -127,6 +127,101 @@
     </div>
   </div>
 
+  <!-- Workforce Insights row -->
+  <div class="row g-4 mb-4">
+    <!-- Approval Turnaround + Pattern Detection -->
+    <div class="col-lg-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-header fw-semibold">
+          <i class="bi bi-speedometer2 me-2" style="color:#2db4c3;"></i>{% trans "Workflow Metrics" %}
+        </div>
+        <div class="card-body">
+          <div class="mb-4">
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:#6b7a8d;">{% trans "Avg. Approval Turnaround" %}</div>
+            <div style="font-size:1.8rem;font-weight:700;color:#0A4D68;">
+              {% if avg_turnaround_days is not None %}{{ avg_turnaround_days }} <span style="font-size:0.9rem;font-weight:400;">{% trans "days" %}</span>{% else %}—{% endif %}
+            </div>
+          </div>
+          <div>
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:#6b7a8d;">{% trans "Monday/Friday Leave Pattern" %}</div>
+            <div style="font-size:1.5rem;font-weight:700;color:{% if mon_fri_pct > 60 %}#dc2626{% elif mon_fri_pct > 40 %}#f59e0b{% else %}#059669{% endif %};">
+              {{ mon_fri_pct }}%
+            </div>
+            <div style="font-size:0.75rem;color:#6b7a8d;">
+              {{ mon_fri_count }} of {{ total_leave_count }} {% trans "leaves start on Mon or end on Fri" %}
+            </div>
+            {% if mon_fri_pct > 60 %}
+            <div class="alert alert-warning py-1 px-2 mt-2 mb-0" style="font-size:0.78rem;">
+              <i class="bi bi-exclamation-triangle me-1"></i>{% trans "High clustering — may warrant review" %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Leave Takers -->
+    <div class="col-lg-8">
+      <div class="card shadow-sm h-100">
+        <div class="card-header fw-semibold">
+          <i class="bi bi-person-lines-fill me-2" style="color:#2db4c3;"></i>{% trans "Top Leave Takers" %} ({% trans "Deductible" %}) — {{ year }}
+        </div>
+        <div class="table-responsive">
+          <table class="table mb-0" style="font-size:0.85rem;">
+            <thead>
+              <tr><th>#</th><th>{% trans "Employee" %}</th><th>{% trans "Department" %}</th><th class="text-end">{% trans "Days Used" %}</th></tr>
+            </thead>
+            <tbody>
+              {% for t in top_takers %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td class="fw-semibold">
+                  <a href="{% url 'leaves:employee_summary' t.employee__pk %}?year={{ year }}">
+                    {{ t.employee__user__first_name }} {{ t.employee__user__last_name }}
+                  </a>
+                </td>
+                <td>{{ t.employee__department__name|default:"—" }}</td>
+                <td class="text-end fw-bold">{{ t.total }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">{% trans "No approved deductible leaves this year" %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if overlap_alerts %}
+  <!-- Team Overlap Alerts -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold text-danger">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>{% trans "Team Overlap Alerts" %} — {% trans "50%+ of department absent" %}
+    </div>
+    <div class="table-responsive">
+      <table class="table mb-0" style="font-size:0.85rem;">
+        <thead>
+          <tr><th>{% trans "Date" %}</th><th>{% trans "Department" %}</th><th>{% trans "Absent" %}</th><th>{% trans "Total Staff" %}</th><th>{% trans "Overlap %" %}</th></tr>
+        </thead>
+        <tbody>
+          {% for a in overlap_alerts %}
+          <tr>
+            <td class="text-nowrap">{{ a.date|date:"D, M d Y" }}</td>
+            <td>{{ a.department }}</td>
+            <td class="fw-bold text-danger">{{ a.absent }}</td>
+            <td>{{ a.total }}</td>
+            <td>
+              <span class="badge {% if a.pct >= 75 %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ a.pct }}%</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
 <script src="{% static 'vendor/chart.umd.min.js' %}"></script>
 <script>
 const BLUE   = '#0A4D68';
