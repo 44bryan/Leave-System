@@ -1265,6 +1265,11 @@
                     <i class="bi bi-exclamation-triangle"></i> {% trans "My Discipline Record" %}
                 </a>
             </li>
+            <li class="nav-item-sidebar">
+                <a href="{% url 'discipline:my_grievances' %}" class="nav-link-sidebar {% block nav_my_grievances %}{% endblock %}">
+                    <i class="bi bi-megaphone"></i> {% trans "My Grievances" %}
+                </a>
+            </li>
             {% endif %}
             <li class="nav-item-sidebar">
                 <a href="{% url 'medical_leave:my_sick_leaves' %}" class="nav-link-sidebar {% block nav_my_sick_leaves %}{% endblock %}">
@@ -1792,6 +1797,12 @@
             <li class="nav-item-sidebar">
                 <a href="{% url 'discipline:stats' %}" class="nav-link-sidebar {% block nav_discipline_stats %}{% endblock %}">
                     <i class="bi bi-bar-chart-steps"></i> {% trans "Statistics" %}
+                </a>
+            </li>
+            <li class="nav-item-sidebar">
+                <a href="{% url 'discipline:grievance_list' %}" class="nav-link-sidebar {% block nav_grievances %}{% endblock %}">
+                    <i class="bi bi-megaphone"></i> {% trans "Grievances" %}
+                    {% if pending_grievance_count > 0 %}<span class="nav-badge">{{ pending_grievance_count }}</span>{% endif %}
                 </a>
             </li>
         </ul>

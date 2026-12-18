@@ -169,6 +169,15 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div>
+                    <label class="form-label mb-1" style="font-size:0.78rem;">{% trans "Status" %}</label>
+                    <select name="status" class="form-select form-select-sm" style="min-width:160px;" onchange="this.form.submit()">
+                        <option value="">{% trans "All Statuses" %}</option>
+                        {% for key, label in status_choices %}
+                        <option value="{{ key }}" {% if status_filter == key %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 {% if is_privileged %}
                 <div>
                     <label class="form-label mb-1" style="font-size:0.78rem;">{% trans "Employee Name" %}</label>
@@ -200,7 +209,7 @@
                 {% endif %}
                 <div class="d-flex gap-2 align-items-end">
                     <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1"></i>{% trans "Filter" %}</button>
-                    {% if type_filter or dept_filter or emp_filter or name_filter %}
+                    {% if type_filter or dept_filter or emp_filter or name_filter or status_filter %}
                     <a href="{% url 'discipline:list' %}" class="btn btn-outline-secondary btn-sm">{% trans "Clear" %}</a>
                     {% endif %}
                 </div>
@@ -230,12 +239,13 @@
                 <thead>
                     <tr>
                         <th style="width:28px;"></th>
+                        <th>{% trans "Case" %}</th>
                         <th>{% trans "Employee" %}</th>
                         <th>{% trans "Notice Type" %}</th>
                         <th>{% trans "Reason" %}</th>
                         <th>{% trans "Date" %}</th>
                         {% if is_privileged %}<th>{% trans "Issued By" %}</th><th>{% trans "Department" %}</th>{% endif %}
-                        <th>{% trans "Workflow" %}</th>
+                        <th>{% trans "Status" %}</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -254,6 +264,7 @@
                                     margin: 8px 0 8px 8px;">
                             </div>
                         </td>
+                        <td style="font-size:.78rem;font-weight:600;color:#0A4D68;white-space:nowrap;">{{ record.case_number }}</td>
                         <td>
                             {% if is_privileged or request.user.is_superuser %}
                             <a href="{% url 'accounts:employee_history' record.employee.pk %}" class="text-decoration-none text-dark">
@@ -315,23 +326,11 @@
                         <td style="font-size:.82rem;">{{ record.employee.department|default:"—" }}</td>
                         {% endif %}
                         <td>
-                            {% if record.is_system_generated %}
-                                <span class="badge" style="background:#0A4D68;color:#fff;font-size:.68rem;">
-                                    <i class="bi bi-robot me-1"></i>{% trans "Auto-Issued" %}
-                                </span>
-                            {% elif record.hr_proposed_sanction and record.director_proposed_sanction %}
-                                <span class="badge" style="background:#059669;color:#fff;font-size:.68rem;">
-                                    <i class="bi bi-check2-circle me-1"></i>{% trans "Issued" %}
-                                </span>
-                            {% elif record.hr_proposed_sanction %}
-                                <span class="badge" style="background:#2db4c3;color:#fff;font-size:.68rem;">
-                                    <i class="bi bi-hourglass-split me-1"></i>{% trans "Awaiting Director" %}
-                                </span>
-                            {% else %}
-                                <span class="badge" style="background:#f59e0b;color:#fff;font-size:.68rem;">
-                                    <i class="bi bi-hourglass me-1"></i>{% trans "Pending Review" %}
-                                </span>
-                            {% endif %}
+                            {% with sb=record.status_badge %}
+                            <span class="badge bg-{{ sb.0 }}" style="font-size:.68rem;">
+                                <i class="{{ sb.1 }} me-1"></i>{{ record.get_status_display }}
+                            </span>
+                            {% endwith %}
                         </td>
                         <td>
                             <a href="{% url 'discipline:detail' record.pk %}" class="btn btn-sm btn-outline-primary">
@@ -343,12 +342,33 @@
                 </tbody>
             </table>
         </div>
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer d-flex justify-content-center">
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&type={{ type_filter }}&status={{ status_filter }}&dept={{ dept_filter }}&employee={{ emp_filter }}&name={{ name_filter }}">&laquo;</a></li>
+                    {% endif %}
+                    {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num or num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                    <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                        <a class="page-link" href="?page={{ num }}&type={{ type_filter }}&status={{ status_filter }}&dept={{ dept_filter }}&employee={{ emp_filter }}&name={{ name_filter }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&type={{ type_filter }}&status={{ status_filter }}&dept={{ dept_filter }}&employee={{ emp_filter }}&name={{ name_filter }}">&raquo;</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
         {% else %}
         <div class="text-center py-5" style="color:#9ab4c0;">
             <i class="bi bi-shield-check" style="font-size:2.5rem;display:block;margin-bottom:12px;opacity:.5;"></i>
             <div style="font-weight:600;font-size:.95rem;color:#4a6b7c;">{% trans "No discipline records found" %}</div>
             <div style="font-size:.82rem;margin-top:4px;">
-                {% if type_filter or dept_filter or emp_filter or name_filter %}
+                {% if type_filter or dept_filter or emp_filter or name_filter or status_filter %}
                 {% trans "Try adjusting your filters, or" %} <a href="{% url 'discipline:list' %}">{% trans "clear all filters" %}</a>.
                 {% else %}
                 {% trans "No disciplinary actions have been recorded yet." %}
@@ -356,6 +376,21 @@
             </div>
         </div>
         {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Grievances link for privileged users -->
+    {% if is_privileged and pending_grievances > 0 %}
+    <div class="card mt-4" style="border:2px solid #2db4c3;">
+        <div class="card-body d-flex align-items-center gap-3 py-3">
+            <i class="bi bi-megaphone fs-4" style="color:#2db4c3;"></i>
+            <div style="flex:1;">
+                <strong>{{ pending_grievances }}</strong> {% trans "grievance(s) pending review" %}
+            </div>
+            <a href="{% url 'discipline:grievance_list' %}" class="btn btn-sm" style="background:#2db4c3;color:#fff;">
+                <i class="bi bi-arrow-right me-1"></i>{% trans "Review Grievances" %}
+            </a>
+        </div>
     </div>
     {% endif %}
 

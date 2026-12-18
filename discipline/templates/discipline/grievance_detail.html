@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{{ grievance.grievance_number }} — {% trans "Grievance" %}{% endblock %}
+{% block page_title %}{{ grievance.grievance_number }}{% endblock %}
+{% block page_subtitle %}{{ grievance.subject }}{% endblock %}
+{% block nav_discipline %}active{% endblock %}
+
+{% block topbar_actions %}
+{% if is_priv %}
+<a href="{% url 'discipline:grievance_list' %}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> {% trans "All Grievances" %}
+</a>
+{% else %}
+<a href="{% url 'discipline:my_grievances' %}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> {% trans "My Grievances" %}
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} alert-dismissible fade show mb-4">
+        {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <!-- Status banner -->
+        <div class="mb-4 p-4 rounded-3 text-white" style="background:linear-gradient(135deg,#0A4D68,#088395);">
+            <div class="d-flex align-items-center gap-3">
+                <i class="bi bi-megaphone fs-2"></i>
+                <div style="flex:1;">
+                    <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;opacity:.8;">{% trans "Grievance" %}</div>
+                    <div style="font-size:1.05rem;font-weight:800;">{{ grievance.subject }}</div>
+                </div>
+                <span class="badge bg-{% if grievance.status == 'submitted' %}warning{% elif grievance.status == 'under_review' %}info{% elif grievance.status == 'resolved' %}success{% else %}secondary{% endif %}" style="font-size:.82rem;">
+                    {{ grievance.get_status_display }}
+                </span>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-info-circle me-2"></i>{% trans "Grievance Details" %}</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <div style="font-size:.75rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Filed By" %}</div>
+                        <div class="mt-1 fw-600">{{ grievance.employee.get_full_name }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div style="font-size:.75rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Date Filed" %}</div>
+                        <div class="mt-1">{{ grievance.submitted_at|date:"d F Y" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div style="font-size:.75rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Category" %}</div>
+                        <div class="mt-1">{{ grievance.get_category_display }}</div>
+                    </div>
+                    {% if grievance.against_employee %}
+                    <div class="col-sm-6">
+                        <div style="font-size:.75rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Against" %}</div>
+                        <div class="mt-1">{{ grievance.against_employee.get_full_name }}</div>
+                    </div>
+                    {% endif %}
+                    {% if grievance.assigned_to %}
+                    <div class="col-sm-6">
+                        <div style="font-size:.75rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Assigned To" %}</div>
+                        <div class="mt-1">{{ grievance.assigned_to.get_full_name }}</div>
+                    </div>
+                    {% endif %}
+                    <div class="col-12">
+                        <div style="font-size:.75rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Description" %}</div>
+                        <div class="mt-2 p-3 rounded-2" style="background:#f8fafc;border:1px solid #e8f0f5;font-size:.9rem;line-height:1.7;">
+                            {{ grievance.description|linebreaks }}
+                        </div>
+                    </div>
+                    {% if grievance.supporting_document %}
+                    <div class="col-12">
+                        <a href="{{ grievance.supporting_document.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-file-earmark me-1"></i>{% trans "View Supporting Document" %}
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if grievance.resolution_notes %}
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-check-circle me-2 text-success"></i>{% trans "Resolution" %}</div>
+            <div class="card-body">
+                <div style="font-size:.9rem;">{{ grievance.resolution_notes|linebreaks }}</div>
+                {% if grievance.resolved_at %}
+                <small class="text-muted">{% trans "Resolved on" %} {{ grievance.resolved_at|date:"d F Y H:i" }}</small>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if grievance.discipline_record %}
+        <div class="alert alert-info">
+            <i class="bi bi-link-45deg me-2"></i>
+            {% trans "Linked to discipline case:" %}
+            <a href="{% url 'discipline:detail' grievance.discipline_record.pk %}">{{ grievance.discipline_record.case_number }}</a>
+        </div>
+        {% endif %}
+
+        <!-- HR Management -->
+        {% if is_priv %}
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-gear me-2"></i>{% trans "HR Actions" %}</div>
+            <div class="card-body">
+                <form method="post" action="{% url 'discipline:update_grievance' grievance.pk %}">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-sm-4">
+                            <label class="form-label" style="font-size:.82rem;">{% trans "Status" %}</label>
+                            <select name="status" class="form-select form-select-sm">
+                                <option value="submitted" {% if grievance.status == 'submitted' %}selected{% endif %}>{% trans "Submitted" %}</option>
+                                <option value="under_review" {% if grievance.status == 'under_review' %}selected{% endif %}>{% trans "Under Review" %}</option>
+                                <option value="resolved" {% if grievance.status == 'resolved' %}selected{% endif %}>{% trans "Resolved" %}</option>
+                                <option value="dismissed" {% if grievance.status == 'dismissed' %}selected{% endif %}>{% trans "Dismissed" %}</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-8">
+                            <label class="form-label" style="font-size:.82rem;">{% trans "Assign To (HR Officer)" %}</label>
+                            <div class="emp-ajax-wrap">
+                                <input type="text" class="form-control form-control-sm emp-ajax-input" placeholder="{% trans 'Type name...' %}" autocomplete="off">
+                                <div class="emp-ajax-dropdown"></div>
+                                <input type="hidden" name="assigned_to" class="emp-ajax-value" value="{% if grievance.assigned_to %}{{ grievance.assigned_to.pk }}{% endif %}">
+                                <div class="emp-ajax-selected mt-1" style="{% if not grievance.assigned_to %}display:none;{% endif %}font-size:.82rem;color:#0A4D68;">
+                                    <i class="bi bi-person-check me-1"></i>
+                                    <span class="emp-ajax-name">{% if grievance.assigned_to %}{{ grievance.assigned_to.get_full_name }}{% endif %}</span>
+                                    <a href="#" class="emp-ajax-clear ms-2 text-danger">{% trans "Change" %}</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" style="font-size:.82rem;">{% trans "Resolution Notes" %}</label>
+                            <textarea name="resolution_notes" class="form-control form-control-sm" rows="3" placeholder="{% trans 'Resolution details...' %}">{{ grievance.resolution_notes }}</textarea>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>{% trans "Update Grievance" %}</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

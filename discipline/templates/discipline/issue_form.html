@@ -245,6 +245,15 @@
                             </button>
                             <a href="{% url 'discipline:list' %}" class="btn btn-outline-secondary px-4">{% trans "Cancel" %}</a>
                         </div>
+                        <script>
+                        document.getElementById('disciplineForm').addEventListener('submit', function(e) {
+                            var btn = document.getElementById('submitBtn');
+                            if (btn.dataset.submitting === '1') { e.preventDefault(); return; }
+                            btn.dataset.submitting = '1';
+                            btn.disabled = true;
+                            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>{% trans "Submitting…" %}';
+                        });
+                        </script>
                     </form>
                 </div>
             </div>

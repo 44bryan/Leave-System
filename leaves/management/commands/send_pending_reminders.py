@@ -277,6 +277,67 @@ class Command(BaseCommand):
                             url='/appraisals/hr/',
                         )
 
+        # ── Discipline Cases ────────────────────────────────────────────
+        from discipline.models import DisciplineRecord, Grievance
+
+        # Unresolved cases older than MIN_HOURS_OLD
+        open_cases = DisciplineRecord.objects.filter(
+            status__in=('open', 'under_investigation', 'hearing_scheduled'),
+            is_proposal=False,
+            updated_at__lte=cutoff,
+        ).select_related('employee__user')
+
+        if open_cases.exists():
+            count = open_cases.count()
+            hr_staff = Employee.objects.filter(role='hr', is_active=True).select_related('user')
+            for hr_emp in hr_staff:
+                title = 'Reminder: Unresolved Discipline Cases'
+                if not already_reminded(hr_emp.user, 'Unresolved Discipline'):
+                    send(
+                        hr_emp.user,
+                        title,
+                        f'There {"is" if count == 1 else "are"} {count} unresolved discipline case{"s" if count > 1 else ""} '
+                        f'requiring attention.',
+                        url='/discipline/',
+                    )
+
+        # Pending grievances
+        pending_grievances = Grievance.objects.filter(
+            status__in=('submitted', 'under_review'),
+            updated_at__lte=cutoff,
+        )
+        if pending_grievances.exists():
+            count = pending_grievances.count()
+            hr_staff = Employee.objects.filter(role='hr', is_active=True).select_related('user')
+            for hr_emp in hr_staff:
+                title = 'Reminder: Pending Grievances'
+                if not already_reminded(hr_emp.user, 'Pending Grievances'):
+                    send(
+                        hr_emp.user,
+                        title,
+                        f'{count} grievance{"s" if count > 1 else ""} awaiting review.',
+                        url='/discipline/grievances/',
+                    )
+
+        # Pending appeals
+        from discipline.models import DisciplineAppeal
+        pending_appeals = DisciplineAppeal.objects.filter(
+            status='pending',
+        ).select_related('record')
+        if pending_appeals.exists():
+            count = pending_appeals.count()
+            for ad in Employee.objects.filter(role='admin_director', is_active=True).select_related('user'):
+                title = 'Reminder: Pending Discipline Appeals'
+                if not already_reminded(ad.user, 'Pending Discipline Appeals'):
+                    send(
+                        ad.user,
+                        title,
+                        f'{count} discipline appeal{"s" if count > 1 else ""} awaiting review.',
+                        url='/discipline/',
+                    )
+
+        self.stdout.write(f'Discipline cases (open>{MIN_HOURS_OLD}h): {open_cases.count()}')
+
         if dry:
             self.stdout.write(self.style.WARNING(f'Dry run complete — {sent} reminder(s) would be sent.'))
         else:

@@ -2810,6 +2810,19 @@ def discipline_analytics(request):
     _start_year = min(_earliest_disc or date.today().year, date.today().year)
     available_years = list(range(date.today().year, _start_year - 1, -1))
 
+    # Status distribution
+    by_status = base_qs.values('status').annotate(count=Count('id')).order_by('-count')
+    status_map = dict(DisciplineRecord.STATUS_CHOICES)
+    status_labels = [status_map.get(r['status'], r['status']) for r in by_status]
+    status_data = [r['count'] for r in by_status]
+
+    # Appeals & Grievances counts
+    from discipline.models import DisciplineAppeal, Grievance
+    appeals_count = DisciplineAppeal.objects.filter(submitted_at__year=year).count()
+    appeals_upheld = DisciplineAppeal.objects.filter(submitted_at__year=year, status='upheld').count()
+    grievances_count = Grievance.objects.filter(submitted_at__year=year).count()
+    grievances_resolved = Grievance.objects.filter(submitted_at__year=year, status='resolved').count()
+
     return render(request, 'dashboard/discipline_analytics.html', {
         'year': year, 'dept_pk': dept_pk,
         'departments': departments, 'available_years': available_years,
@@ -2821,6 +2834,12 @@ def discipline_analytics(request):
         'dismissal':  sev.get('dismissal', 0),
         'system_count': base_qs.filter(is_system_generated=True).count(),
         'human_count':  base_qs.filter(is_system_generated=False).count(),
+        'open_count': base_qs.filter(status='open').count(),
+        'resolved_count': base_qs.filter(status__in=['resolved', 'closed']).count(),
+        'appeals_count': appeals_count,
+        'appeals_upheld': appeals_upheld,
+        'grievances_count': grievances_count,
+        'grievances_resolved': grievances_resolved,
         'type_labels_json':    json.dumps(type_labels),
         'type_data_json':      json.dumps(type_data),
         'month_labels_json':   json.dumps(mlabels),
@@ -2829,6 +2848,8 @@ def discipline_analytics(request):
         'dept_data_json':      json.dumps(dept_data),
         'top_emp_labels_json': json.dumps(top_labels),
         'top_emp_data_json':   json.dumps(top_data),
+        'status_labels_json':  json.dumps(status_labels),
+        'status_data_json':    json.dumps(status_data),
     })
 
 

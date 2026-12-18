@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Grievance Management" %}{% endblock %}
+{% block page_title %}{% trans "Grievance Management" %}{% endblock %}
+{% block nav_discipline %}active{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'discipline:list' %}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> {% trans "Discipline Records" %}
+</a>
+{% endblock %}
+
+{% block content %}
+{% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} alert-dismissible fade show mb-4">
+        {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" class="d-flex flex-wrap gap-3 align-items-end">
+            <div>
+                <label class="form-label mb-1" style="font-size:.78rem;">{% trans "Status" %}</label>
+                <select name="status" class="form-select form-select-sm" style="min-width:160px;" onchange="this.form.submit()">
+                    <option value="">{% trans "All" %}</option>
+                    {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if status_filter %}
+            <a href="{% url 'discipline:grievance_list' %}" class="btn btn-outline-secondary btn-sm">{% trans "Clear" %}</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-megaphone me-2" style="color:#2db4c3;"></i>{% trans "Grievances" %}</span>
+        <span class="badge bg-secondary">{{ page_obj.paginator.count }}</span>
+    </div>
+    {% if grievances %}
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>{% trans "Reference" %}</th>
+                    <th>{% trans "Employee" %}</th>
+                    <th>{% trans "Category" %}</th>
+                    <th>{% trans "Subject" %}</th>
+                    <th>{% trans "Status" %}</th>
+                    <th>{% trans "Assigned To" %}</th>
+                    <th>{% trans "Date" %}</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in grievances %}
+                <tr>
+                    <td style="font-size:.82rem;font-weight:600;color:#0A4D68;">{{ g.grievance_number }}</td>
+                    <td>
+                        <div style="font-weight:600;font-size:.85rem;">{{ g.employee.get_full_name }}</div>
+                        <div style="font-size:.72rem;color:#9ab4c0;">{{ g.employee.department|default:"—" }}</div>
+                    </td>
+                    <td style="font-size:.82rem;">{{ g.get_category_display }}</td>
+                    <td style="font-size:.82rem;">{{ g.subject|truncatechars:50 }}</td>
+                    <td>
+                        <span class="badge bg-{% if g.status == 'submitted' %}warning{% elif g.status == 'under_review' %}info{% elif g.status == 'resolved' %}success{% else %}secondary{% endif %}" style="font-size:.7rem;">
+                            {{ g.get_status_display }}
+                        </span>
+                    </td>
+                    <td style="font-size:.82rem;">{% if g.assigned_to %}{{ g.assigned_to.get_full_name }}{% else %}—{% endif %}</td>
+                    <td style="font-size:.82rem;white-space:nowrap;">{{ g.submitted_at|date:"d M Y" }}</td>
+                    <td>
+                        <a href="{% url 'discipline:grievance_detail' g.pk %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-eye me-1"></i>{% trans "View" %}
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer d-flex justify-content-center">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&status={{ status_filter }}">&laquo;</a></li>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                    <a class="page-link" href="?page={{ num }}&status={{ status_filter }}">{{ num }}</a>
+                </li>
+                {% endfor %}
+                {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&status={{ status_filter }}">&raquo;</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="card-body text-center py-5 text-muted">
+        <i class="bi bi-check-circle fs-2 d-block mb-2" style="opacity:.4;"></i>
+        {% trans "No grievances found." %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -19,6 +19,7 @@ def notifications_ctx(request):
         pending_medical_lm_count = 0
         pending_medical_hr_count = 0
         pending_discipline_proposals = 0
+        pending_grievance_count = 0
         pending_consultations_count = 0
         # Per-page appraisal counts — each badge shows exactly what that page will show
         appraisal_self_count = 0
@@ -122,6 +123,10 @@ def notifications_ctx(request):
                 pending_discipline_proposals = DisciplineRecord.objects.filter(
                     is_proposal=True
                 ).count()
+                from discipline.models import Grievance
+                pending_grievance_count = Grievance.objects.filter(
+                    status__in=['submitted', 'under_review']
+                ).count()
             elif emp.role == 'deputy_admin_director' or emp.acting_role == 'deputy_admin_director':
                 pending_leave_count = pending_deputy_leave_count
                 pending_leave_url = reverse('leaves:deputy_approvals')
@@ -135,6 +140,10 @@ def notifications_ctx(request):
                 if emp.role == 'admin_director' or emp.acting_role == 'admin_director':
                     pending_discipline_proposals = DisciplineRecord.objects.filter(
                         is_proposal=True
+                    ).count()
+                    from discipline.models import Grievance
+                    pending_grievance_count = Grievance.objects.filter(
+                        status__in=['submitted', 'under_review']
                     ).count()
             elif emp.is_manager() or emp.is_director():
                 pending_leave_count = LeaveRequest.objects.filter(
@@ -216,6 +225,7 @@ def notifications_ctx(request):
             'pending_medical_lm_count': pending_medical_lm_count,
             'pending_medical_hr_count': pending_medical_hr_count,
             'pending_discipline_proposals': pending_discipline_proposals,
+            'pending_grievance_count': pending_grievance_count,
             'pending_consultations_count': pending_consultations_count,
             'appraisal_self_count': appraisal_self_count,
             'appraisal_unit_head_count': appraisal_unit_head_count,

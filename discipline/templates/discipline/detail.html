@@ -1,12 +1,13 @@
 {% extends 'base.html' %}
 {% load i18n %}
 
-{% block title %}{% trans "Discipline Notice" %} — {{ record.employee.get_full_name }}{% endblock %}
-{% block page_title %}{% trans "Discipline Notice" %}{% endblock %}
+{% block title %}{{ record.case_number }} — {% trans "Discipline Notice" %}{% endblock %}
+{% block page_title %}{{ record.case_number }}{% endblock %}
+{% block page_subtitle %}{{ record.get_action_type_display }} — {{ record.employee.get_full_name }}{% endblock %}
 {% block nav_discipline %}active{% endblock %}
 
 {% block topbar_actions %}
-{% if request.user.is_superuser or request.user.employee.is_hr or request.user.employee.role == 'admin_director' or request.user.employee.is_ceo or request.user.employee.role == 'manager' or request.user.employee.role == 'unit_head' or request.user.employee.role == 'finance_director' %}
+{% if is_priv %}
 <a href="{% url 'discipline:list' %}" class="btn btn-outline-primary btn-sm">
     <i class="bi bi-arrow-left me-1"></i> {% trans "Disciplinary Records" %}
 </a>
@@ -51,7 +52,7 @@
                 </div>
             </div>
 
-            <!-- Proposal Banner (shown only for pending proposals) -->
+            <!-- Proposal Banner -->
             {% elif record.is_proposal %}
             <div class="mb-4 p-4 rounded-3" style="background:linear-gradient(135deg,#0A4D68,#088395);color:#fff;">
                 <div class="d-flex align-items-center gap-3">
@@ -63,7 +64,7 @@
                             {% with name=record.issued_by.get_full_name|default:"Unknown" %}{% blocktrans with date=record.date_issued|date:"d F Y" %}Proposed by {{ name }} on {{ date }}{% endblocktrans %}{% endwith %}
                         </div>
                     </div>
-                    {% if request.user.is_superuser or request.user.employee.is_hr %}
+                    {% if request.user.is_superuser or is_priv and request.user.employee.is_hr %}
                     <div>
                         <button type="button" class="btn btn-light btn-sm fw-bold"
                                 data-bs-toggle="modal" data-bs-target="#executeModal">
@@ -74,8 +75,8 @@
                 </div>
             </div>
 
-            <!-- Execute Proposal Modal (HR only) -->
-            {% if request.user.is_superuser or request.user.employee.is_hr %}
+            <!-- Execute Proposal Modal -->
+            {% if request.user.is_superuser or is_priv %}
             <div class="modal fade" id="executeModal" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-sm">
                     <div class="modal-content" style="border-radius:12px;">
@@ -90,7 +91,6 @@
                             <div class="modal-body">
                                 <p style="font-size:.875rem;color:#4a6b7c;">
                                     {% blocktrans with action=record.get_action_type_display name=record.employee.get_full_name %}Formally execute this <strong>{{ action }}</strong> for <strong>{{ name }}</strong>?{% endblocktrans %}
-                                    <br><small class="text-muted">{% trans "The employee will be notified and the record will become permanent." %}</small>
                                 </p>
                                 {% if record.action_type == 'suspension' and not record.suspension_start %}
                                 <div class="mb-2">
@@ -104,7 +104,6 @@
                                 <div class="mb-3">
                                     <label class="form-label fw-600" style="font-size:.85rem;">{% trans "Resume Date" %}</label>
                                     <input type="date" name="suspension_resume_date" class="form-control form-control-sm">
-                                    <div class="form-text">{% trans "Date employee returns to work" %}</div>
                                 </div>
                                 {% endif %}
                             </div>
@@ -135,14 +134,20 @@
             >
                 <div class="d-flex align-items-center gap-3">
                     <i class="bi bi-exclamation-octagon-fill fs-2"></i>
-                    <div>
+                    <div style="flex:1;">
                         <div style="font-size:1.1rem; font-weight:800;">{{ record.get_action_type_display }}</div>
                         <div style="font-size:0.875rem; opacity:0.85;">{% trans "Issued on" %} {{ record.date_issued|date:"d F Y" }}</div>
                     </div>
+                    {% with sb=record.status_badge %}
+                    <span class="badge bg-{{ sb.0 }}" style="font-size:.78rem;">
+                        <i class="{{ sb.1 }} me-1"></i>{{ record.get_status_display }}
+                    </span>
+                    {% endwith %}
                 </div>
             </div>
             {% endif %}
 
+            <!-- Case Info Card -->
             <div class="card mb-4">
                 <div class="card-header"><i class="bi bi-person me-2"></i>{% trans "Employee Details" %}</div>
                 <div class="card-body">
@@ -160,13 +165,14 @@
                             <div class="mt-1">{{ record.employee.department|default:"—" }}</div>
                         </div>
                         <div class="col-sm-6">
-                            <div style="font-size:0.75rem; color:#9ab4c0; text-transform:uppercase; letter-spacing:0.06em;">{% trans "Position" %}</div>
-                            <div class="mt-1">{{ record.employee.position|default:"—" }}</div>
+                            <div style="font-size:0.75rem; color:#9ab4c0; text-transform:uppercase; letter-spacing:0.06em;">{% trans "Case Number" %}</div>
+                            <div class="mt-1 fw-bold" style="color:#0A4D68;">{{ record.case_number }}</div>
                         </div>
                     </div>
                 </div>
             </div>
 
+            <!-- Notice Details -->
             <div class="card mb-4">
                 <div class="card-header"><i class="bi bi-file-text me-2"></i>{% trans "Notice Details" %}</div>
                 <div class="card-body">
@@ -209,6 +215,17 @@
                         {% endif %}
                         {% endif %}
 
+                        {% if record.hearing_date %}
+                        <div class="col-sm-6">
+                            <div style="font-size:0.75rem; color:#9ab4c0; text-transform:uppercase; letter-spacing:0.06em;">{% trans "Hearing Date" %}</div>
+                            <div class="mt-1"><i class="bi bi-calendar-event me-1"></i>{{ record.hearing_date|date:"d F Y H:i" }}</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div style="font-size:0.75rem; color:#9ab4c0; text-transform:uppercase; letter-spacing:0.06em;">{% trans "Hearing Location" %}</div>
+                            <div class="mt-1">{{ record.hearing_location|default:"TBA" }}</div>
+                        </div>
+                        {% endif %}
+
                         <div class="col-12">
                             <div style="font-size:0.75rem; color:#9ab4c0; text-transform:uppercase; letter-spacing:0.06em;">{% trans "Reason" %}</div>
                             <div class="mt-2 p-3 rounded-2" style="background:#f8fafc; border:1px solid #e8f0f5; font-size:0.9rem; line-height:1.7;">
@@ -230,7 +247,7 @@
                                             {{ doc.filename }}
                                         </a>
                                         <span class="text-muted small ms-1">— {{ doc.uploaded_at|date:"d M Y" }}</span>
-                                        {% if request.user.is_superuser or request.user.employee.is_hr %}
+                                        {% if is_priv %}
                                         <form method="post" action="{% url 'discipline:delete_doc' doc.pk %}" class="ms-1"
                                               onsubmit="return confirm('Remove this document?')">
                                             {% csrf_token %}
@@ -247,59 +264,16 @@
                                 {% endif %}
                                 {% endwith %}
 
-                                <!-- Upload more documents — one at a time (mobile-friendly) -->
                                 {% if can_manage_documents %}
                                 <form method="post" action="{% url 'discipline:upload_doc' record.pk %}" enctype="multipart/form-data" class="mt-2">
                                     {% csrf_token %}
-                                    <div id="docInputsDetail"></div>
-                                    <div class="d-flex gap-2 align-items-center flex-wrap mt-1">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="addDetailDocRow(true)">
-                                            <i class="bi bi-plus-circle me-1"></i>{% trans "Add document" %}
-                                        </button>
+                                    <div class="d-flex gap-2 align-items-center flex-wrap">
+                                        <input type="file" name="documents" class="form-control form-control-sm" style="max-width:300px;" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
                                         <button type="submit" class="btn btn-sm btn-outline-primary">
                                             <i class="bi bi-paperclip me-1"></i>{% trans "Attach" %}
                                         </button>
                                     </div>
                                 </form>
-                                <script>
-                                function makeDetailDocRow(removable) {
-                                    var row = document.createElement('div');
-                                    row.className = 'doc-row d-flex align-items-center gap-2 mb-2 flex-wrap';
-                                    var inp = document.createElement('input');
-                                    inp.type = 'file'; inp.name = 'documents';
-                                    inp.className = 'form-control form-control-sm'; inp.accept = '.pdf,.doc,.docx,.jpg,.jpeg,.png';
-                                    inp.style.flex = '1';
-                                    var preview = document.createElement('span');
-                                    preview.className = 'text-muted small d-none';
-                                    var clearBtn = document.createElement('button');
-                                    clearBtn.type = 'button';
-                                    clearBtn.className = 'btn btn-sm btn-outline-warning d-none';
-                                    clearBtn.innerHTML = '<i class="bi bi-x-circle"></i> Clear';
-                                    clearBtn.onclick = function() {
-                                        inp.value = ''; preview.textContent = '';
-                                        preview.classList.add('d-none'); clearBtn.classList.add('d-none');
-                                    };
-                                    inp.onchange = function() {
-                                        if (inp.files && inp.files[0]) {
-                                            preview.textContent = inp.files[0].name;
-                                            preview.classList.remove('d-none'); clearBtn.classList.remove('d-none');
-                                        }
-                                    };
-                                    row.appendChild(inp); row.appendChild(clearBtn); row.appendChild(preview);
-                                    if (removable) {
-                                        var rb = document.createElement('button');
-                                        rb.type = 'button'; rb.className = 'btn btn-sm btn-outline-danger';
-                                        rb.innerHTML = '<i class="bi bi-trash"></i>';
-                                        rb.onclick = function() { row.remove(); };
-                                        row.appendChild(rb);
-                                    }
-                                    return row;
-                                }
-                                function addDetailDocRow(removable) {
-                                    document.getElementById('docInputsDetail').appendChild(makeDetailDocRow(removable));
-                                }
-                                addDetailDocRow(false);
-                                </script>
                                 {% endif %}
                             </div>
                         </div>
@@ -307,9 +281,357 @@
                 </div>
             </div>
 
-            <!-- Proposal Note (shown to HR and the submitter) -->
+            <!-- Employee Acknowledgment & Response -->
+            {% if not record.is_proposal %}
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-chat-square-text me-2"></i>{% trans "Employee Response" %}</div>
+                <div class="card-body">
+                    {% if record.employee_acknowledged %}
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="badge bg-success"><i class="bi bi-check2 me-1"></i>{% trans "Acknowledged" %}</span>
+                        <small class="text-muted">{{ record.acknowledged_at|date:"d M Y H:i" }}</small>
+                    </div>
+                    {% endif %}
+
+                    {% if record.employee_response %}
+                    <div class="p-3 rounded-2 mb-3" style="background:#f0f9ff;border:1px solid #bae6fd;font-size:.9rem;">
+                        <div style="font-size:.7rem;color:#0A4D68;font-weight:700;text-transform:uppercase;margin-bottom:6px;">
+                            {% trans "Employee Statement" %} — {{ record.employee_response_date|date:"d M Y H:i" }}
+                        </div>
+                        {{ record.employee_response|linebreaks }}
+                    </div>
+                    {% endif %}
+
+                    {% if is_own_record and not record.employee_acknowledged %}
+                    <form method="post" action="{% url 'discipline:employee_respond' record.pk %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label" style="font-size:.85rem;">{% trans "Your Written Response (optional)" %}</label>
+                            <textarea name="response" class="form-control" rows="4" placeholder="{% trans 'Write your response or statement here...' %}">{{ record.employee_response }}</textarea>
+                        </div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="submit" name="acknowledge" value="1" class="btn btn-primary btn-sm">
+                                <i class="bi bi-check2-circle me-1"></i>{% trans "Acknowledge & Submit" %}
+                            </button>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-send me-1"></i>{% trans "Submit Response Only" %}
+                            </button>
+                        </div>
+                    </form>
+                    {% elif is_own_record and not record.employee_response %}
+                    <form method="post" action="{% url 'discipline:employee_respond' record.pk %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label" style="font-size:.85rem;">{% trans "Add a Response" %}</label>
+                            <textarea name="response" class="form-control" rows="3" placeholder="{% trans 'Write your response...' %}"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-send me-1"></i>{% trans "Submit Response" %}
+                        </button>
+                    </form>
+                    {% elif not record.employee_response and not record.employee_acknowledged %}
+                    <p class="text-muted mb-0" style="font-size:.875rem;">{% trans "No response or acknowledgment yet." %}</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Appeal (if employee can file) -->
+            {% if is_own_record and not record.is_proposal and not record.has_active_appeal %}
+            <div class="card mb-4" style="border:1.5px solid #fca5a5;">
+                <div class="card-header" style="background:#fff5f5;">
+                    <i class="bi bi-arrow-counterclockwise me-2 text-danger"></i>{% trans "File an Appeal" %}
+                </div>
+                <div class="card-body">
+                    <p style="font-size:.875rem;color:#4a6b7c;">{% trans "If you disagree with this disciplinary action, you have the right to file a formal appeal." %}</p>
+                    <a href="{% url 'discipline:submit_appeal' record.pk %}" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Submit Appeal" %}
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Existing Appeals -->
+            {% if appeals %}
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-arrow-counterclockwise me-2 text-danger"></i>{% trans "Appeals" %}</div>
+                <div class="card-body p-0">
+                    {% for appeal in appeals %}
+                    <div class="p-3 {% if not forloop.last %}border-bottom{% endif %}">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <span class="badge bg-{% if appeal.status == 'pending' %}warning{% elif appeal.status == 'under_review' %}info{% elif appeal.status == 'upheld' %}success{% else %}secondary{% endif %}">
+                                    {{ appeal.get_status_display }}
+                                </span>
+                                <small class="text-muted ms-2">{{ appeal.submitted_at|date:"d M Y H:i" }}</small>
+                            </div>
+                            {% if appeal.supporting_document %}
+                            <a href="{{ appeal.supporting_document.url }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-file-earmark me-1"></i>{% trans "Document" %}
+                            </a>
+                            {% endif %}
+                        </div>
+                        <div style="font-size:.875rem;" class="mb-2">{{ appeal.grounds|linebreaks }}</div>
+
+                        {% if appeal.review_notes %}
+                        <div class="p-2 rounded" style="background:#f0f9ff;font-size:.82rem;border:1px solid #bae6fd;">
+                            <strong>{% trans "Review:" %}</strong> {{ appeal.review_notes }}
+                        </div>
+                        {% endif %}
+
+                        {% if is_priv and appeal.status in 'pending,under_review' %}
+                        <form method="post" action="{% url 'discipline:review_appeal' appeal.pk %}" class="mt-3 p-3 rounded" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                            {% csrf_token %}
+                            <div class="row g-2">
+                                <div class="col-sm-4">
+                                    <label class="form-label" style="font-size:.82rem;">{% trans "Decision" %}</label>
+                                    <select name="decision" class="form-select form-select-sm" required>
+                                        <option value="">— {% trans "Select" %} —</option>
+                                        <option value="upheld">{% trans "Uphold Appeal" %}</option>
+                                        <option value="dismissed">{% trans "Dismiss Appeal" %}</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label" style="font-size:.82rem;">{% trans "Revised Sanction (if upheld)" %}</label>
+                                    <select name="outcome_sanction" class="form-select form-select-sm">
+                                        <option value="">{% trans "No change" %}</option>
+                                        <option value="verbal_warning">{% trans "Verbal Warning" %}</option>
+                                        <option value="written_caution">{% trans "Written Caution" %}</option>
+                                        <option value="final_warning">{% trans "Final Warning" %}</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <textarea name="review_notes" class="form-control form-control-sm" rows="2" placeholder="{% trans 'Review notes...' %}"></textarea>
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>{% trans "Submit Decision" %}</button>
+                                </div>
+                            </div>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Investigations -->
+            {% if investigations or is_priv %}
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-search me-2"></i>{% trans "Investigations" %}</span>
+                    {% if is_priv and not record.has_active_investigation %}
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#startInvestigationModal">
+                        <i class="bi bi-plus-circle me-1"></i>{% trans "Assign Investigator" %}
+                    </button>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% for inv in investigations %}
+                    <div class="p-3 rounded mb-3" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div class="d-flex justify-content-between mb-2">
+                            <div>
+                                <span class="badge bg-{% if inv.status == 'in_progress' %}warning{% elif inv.status == 'completed' %}success{% else %}secondary{% endif %}">
+                                    {{ inv.get_status_display }}
+                                </span>
+                                <strong class="ms-2" style="font-size:.875rem;">
+                                    {% if inv.investigator %}{{ inv.investigator.get_full_name }}{% else %}—{% endif %}
+                                </strong>
+                            </div>
+                            <small class="text-muted">{{ inv.started_at|date:"d M Y" }}</small>
+                        </div>
+                        {% if inv.findings %}
+                        <div style="font-size:.85rem;"><strong>{% trans "Findings:" %}</strong> {{ inv.findings|linebreaks }}</div>
+                        {% endif %}
+                        {% if inv.recommendation %}
+                        <div style="font-size:.85rem;"><strong>{% trans "Recommendation:" %}</strong> {{ inv.recommendation }}</div>
+                        {% endif %}
+
+                        {% if inv.status == 'in_progress' and is_priv %}
+                        <form method="post" action="{% url 'discipline:complete_investigation' inv.pk %}" class="mt-2">
+                            {% csrf_token %}
+                            <div class="row g-2">
+                                <div class="col-12">
+                                    <textarea name="findings" class="form-control form-control-sm" rows="3" placeholder="{% trans 'Investigation findings...' %}" required></textarea>
+                                </div>
+                                <div class="col-12">
+                                    <textarea name="recommendation" class="form-control form-control-sm" rows="2" placeholder="{% trans 'Recommendation...' %}"></textarea>
+                                </div>
+                                <div class="col-sm-4">
+                                    <select name="inv_status" class="form-select form-select-sm">
+                                        <option value="completed">{% trans "Completed" %}</option>
+                                        <option value="inconclusive">{% trans "Inconclusive" %}</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check2 me-1"></i>{% trans "Submit Findings" %}</button>
+                                </div>
+                            </div>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <p class="text-muted mb-0" style="font-size:.875rem;">{% trans "No investigations on record." %}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if is_priv %}
+            <!-- Start Investigation Modal -->
+            <div class="modal fade" id="startInvestigationModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content" style="border-radius:12px;">
+                        <div class="modal-header" style="background:#0A4D68;border-radius:12px 12px 0 0;">
+                            <h6 class="modal-title text-white fw-bold"><i class="bi bi-search me-2"></i>{% trans "Assign Investigator" %}</h6>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <form method="post" action="{% url 'discipline:start_investigation' record.pk %}">
+                            {% csrf_token %}
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label">{% trans "Investigator" %}</label>
+                                    <div class="emp-ajax-wrap">
+                                        <input type="text" class="form-control emp-ajax-input" placeholder="{% trans 'Type name to search...' %}" autocomplete="off">
+                                        <div class="emp-ajax-dropdown"></div>
+                                        <input type="hidden" name="investigator" class="emp-ajax-value" required>
+                                        <div class="emp-ajax-selected mt-1" style="display:none;font-size:.85rem;color:#0A4D68;">
+                                            <i class="bi bi-person-check me-1"></i>
+                                            <span class="emp-ajax-name"></span>
+                                            <a href="#" class="emp-ajax-clear ms-2 text-danger">{% trans "Change" %}</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>{% trans "Assign" %}</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {% endif %}
+
+            <!-- Corrective Actions -->
+            {% if corrective_actions or is_priv %}
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-clipboard-check me-2"></i>{% trans "Corrective Actions" %}</span>
+                </div>
+                <div class="card-body">
+                    {% for ca in corrective_actions %}
+                    <div class="d-flex gap-3 align-items-start p-2 rounded mb-2 {% if ca.is_overdue %}border border-danger{% endif %}" style="background:#f8fafc;">
+                        <div style="flex:1;">
+                            <div style="font-size:.875rem;">{{ ca.description }}</div>
+                            <small class="text-muted">{% trans "Due:" %} {{ ca.due_date|date:"d M Y" }}</small>
+                            {% if ca.is_overdue %}<span class="badge bg-danger ms-2" style="font-size:.65rem;">{% trans "Overdue" %}</span>{% endif %}
+                            {% if ca.completion_notes %}<div class="text-muted small mt-1">{{ ca.completion_notes }}</div>{% endif %}
+                        </div>
+                        <div>
+                            {% if ca.status == 'completed' %}
+                            <span class="badge bg-success"><i class="bi bi-check2"></i></span>
+                            {% elif is_priv %}
+                            <form method="post" action="{% url 'discipline:complete_corrective_action' ca.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-success" title="{% trans 'Mark Complete' %}">
+                                    <i class="bi bi-check2"></i>
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="badge bg-warning">{{ ca.get_status_display }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted mb-0" style="font-size:.875rem;">{% trans "No corrective actions assigned." %}</p>
+                    {% endfor %}
+
+                    {% if is_priv %}
+                    <hr>
+                    <form method="post" action="{% url 'discipline:add_corrective_action' record.pk %}">
+                        {% csrf_token %}
+                        <div class="row g-2">
+                            <div class="col-sm-8">
+                                <input type="text" name="ca_description" class="form-control form-control-sm" placeholder="{% trans 'Corrective action description...' %}" required>
+                            </div>
+                            <div class="col-sm-4">
+                                <input type="date" name="ca_due_date" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-circle me-1"></i>{% trans "Add Corrective Action" %}</button>
+                            </div>
+                        </div>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Case Status Management (HR only) -->
+            {% if is_priv and not record.is_proposal %}
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-gear me-2"></i>{% trans "Case Management" %}</div>
+                <div class="card-body">
+                    <form method="post" action="{% url 'discipline:update_status' record.pk %}" class="row g-2">
+                        {% csrf_token %}
+                        <div class="col-sm-4">
+                            <label class="form-label" style="font-size:.82rem;">{% trans "Update Status" %}</label>
+                            <select name="status" class="form-select form-select-sm">
+                                {% for val, label in record.STATUS_CHOICES %}
+                                <option value="{{ val }}" {% if record.status == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-8">
+                            <label class="form-label" style="font-size:.82rem;">{% trans "Resolution Notes" %}</label>
+                            <input type="text" name="resolution_notes" class="form-control form-control-sm" placeholder="{% trans 'Optional notes...' %}" value="{{ record.resolution_notes }}">
+                        </div>
+                        <div class="col-12 d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>{% trans "Update" %}</button>
+                            {% if not record.hearing_date %}
+                            <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#scheduleHearingModal">
+                                <i class="bi bi-calendar-event me-1"></i>{% trans "Schedule Hearing" %}
+                            </button>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Schedule Hearing Modal -->
+            <div class="modal fade" id="scheduleHearingModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content" style="border-radius:12px;">
+                        <div class="modal-header" style="background:#0A4D68;border-radius:12px 12px 0 0;">
+                            <h6 class="modal-title text-white fw-bold"><i class="bi bi-calendar-event me-2"></i>{% trans "Schedule Hearing" %}</h6>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <form method="post" action="{% url 'discipline:schedule_hearing' record.pk %}">
+                            {% csrf_token %}
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label">{% trans "Date & Time" %} <span class="text-danger">*</span></label>
+                                    <input type="datetime-local" name="hearing_date" class="form-control" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">{% trans "Location" %}</label>
+                                    <input type="text" name="hearing_location" class="form-control" placeholder="{% trans 'e.g. HR Office, Conference Room A' %}">
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>{% trans "Schedule" %}</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Proposal Note -->
             {% if record.proposal_note %}
-            {% if request.user.is_superuser or request.user.employee.is_hr or record.issued_by == request.user %}
+            {% if is_priv or record.issued_by == request.user %}
             <div class="card mb-4" style="border:1.5px solid #fde68a;background:#fffbeb;">
                 <div class="card-header" style="background:#fffbeb;border-color:#fde68a;font-size:.75rem;font-weight:700;color:#d97706;text-transform:uppercase;letter-spacing:.06em;">
                     <i class="bi bi-chat-left-text me-1"></i> {% trans "Note to HR from Proposer" %}
@@ -322,10 +644,9 @@
             {% endif %}
             {% endif %}
 
-            <!-- ══ SANCTION REVIEW WORKFLOW ══ -->
-            {% if not is_direct_issue and request.user.is_superuser or not is_direct_issue and request.user.employee.is_hr or not is_direct_issue and request.user.employee.role == 'admin_director' %}
+            <!-- SANCTION REVIEW WORKFLOW -->
+            {% if not is_direct_issue and is_priv %}
 
-            <!-- Step 1 — Manager's Recommendation -->
             {% if record.recommended_sanction %}
             <div class="card mb-3" style="border:1.5px solid #fde68a;background:#fffbeb;">
                 <div class="card-header" style="background:#fffbeb;border-color:#fde68a;">
@@ -337,12 +658,11 @@
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-sm-6">
-                            <div style="font-size:0.75rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.06em;">{% trans "Proposed Sanction" %}</div>
+                            <div style="font-size:0.75rem;color:#9ab4c0;text-transform:uppercase;">{% trans "Proposed Sanction" %}</div>
                             <div class="mt-1 fw-bold" style="color:#d97706;">{{ record.get_recommended_sanction_display }}</div>
                         </div>
                         {% if record.recommendation_note %}
                         <div class="col-12">
-                            <div style="font-size:0.75rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.06em;">{% trans "Details" %}</div>
                             <div class="mt-2 p-3 rounded-2" style="background:#fefce8;border:1px solid #fde68a;font-size:0.875rem;">
                                 {{ record.recommendation_note|linebreaks }}
                             </div>
@@ -359,18 +679,15 @@
                     <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:#2db4c3;font-weight:700;">
                         <i class="bi bi-people me-1"></i> {% trans "Step 2 — HR Proposed Sanction" %}
                     </span>
-                    <small class="text-muted fw-normal ms-1">({% trans "not visible to employee" %})</small>
                 </div>
                 <div class="card-body">
                     {% if record.hr_proposed_sanction %}
                     <div class="row g-3 mb-3">
                         <div class="col-sm-6">
-                            <div style="font-size:0.75rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.06em;">{% trans "HR Proposed Sanction" %}</div>
                             <div class="mt-1 fw-bold" style="color:#2db4c3;">{{ record.get_hr_proposed_sanction_display }}</div>
                         </div>
                         {% if record.hr_proposed_note %}
                         <div class="col-12">
-                            <div style="font-size:0.75rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.06em;">{% trans "HR Notes" %}</div>
                             <div class="mt-2 p-3 rounded-2" style="background:#dbeafe;border:1px solid #bfdbfe;font-size:0.875rem;">
                                 {{ record.hr_proposed_note|linebreaks }}
                             </div>
@@ -385,110 +702,32 @@
                         <input type="hidden" name="role" value="hr">
                         <div class="row g-2">
                             <div class="col-sm-6">
-                                <label class="form-label" style="font-size:0.82rem;">
-                                    {% if record.hr_proposed_sanction %}{% trans "Update HR Proposed Sanction" %}{% else %}{% trans "Submit HR Proposed Sanction" %}{% endif %}
-                                </label>
                                 <select name="proposed_sanction" class="form-select form-select-sm">
                                     <option value="">— {% trans "Select sanction" %} —</option>
-                                    <option value="written_caution" {% if record.hr_proposed_sanction == 'written_caution' %}selected{% endif %}>{% trans "Written Caution" %}</option>
-                                    <option value="final_warning" {% if record.hr_proposed_sanction == 'final_warning' %}selected{% endif %}>{% trans "Final Written Warning" %}</option>
-                                    <option value="suspension" {% if record.hr_proposed_sanction == 'suspension' %}selected{% endif %}>{% trans "Suspension" %}</option>
-                                    <option value="dismissal" {% if record.hr_proposed_sanction == 'dismissal' %}selected{% endif %}>{% trans "Dismissal" %}</option>
-                                    <option value="no_further_action" {% if record.hr_proposed_sanction == 'no_further_action' %}selected{% endif %}>{% trans "No Further Action" %}</option>
+                                    {% for val, label in record.RECOMMENDED_ACTION_CHOICES %}
+                                    {% if val %}<option value="{{ val }}" {% if record.hr_proposed_sanction == val %}selected{% endif %}>{{ label }}</option>{% endif %}
+                                    {% endfor %}
                                 </select>
                             </div>
                             <div class="col-12">
-                                <textarea name="proposed_note" class="form-control form-control-sm" rows="2"
-                                    placeholder="{% trans "HR remarks (optional)..." %}">{{ record.hr_proposed_note }}</textarea>
+                                <textarea name="proposed_note" class="form-control form-control-sm" rows="2" placeholder="{% trans 'HR remarks...' %}">{{ record.hr_proposed_note }}</textarea>
                             </div>
                             <div class="col-12">
                                 <button type="submit" class="btn btn-primary btn-sm">
-                                    <i class="bi bi-check2 me-1"></i>
-                                    {% if record.hr_proposed_sanction %}{% trans "Update" %}{% else %}{% trans "Submit" %}{% endif %} {% trans "HR Proposal" %}
+                                    <i class="bi bi-check2 me-1"></i>{% if record.hr_proposed_sanction %}{% trans "Update" %}{% else %}{% trans "Submit" %}{% endif %} {% trans "HR Proposal" %}
                                 </button>
                             </div>
                         </div>
                     </form>
-                    {% elif not record.hr_proposed_sanction %}
-                    <div class="text-muted" style="font-size:0.875rem;"><i class="bi bi-hourglass me-1"></i>{% trans "Awaiting HR input." %}</div>
                     {% endif %}
                 </div>
             </div>
 
-            <!-- Step 3 — Director Proposed Sanction (optional, for reference only) -->
-            {% if record.director_proposed_sanction %}
-            <div class="card mb-3" style="border:1.5px solid #fca5a5;background:#fff5f5;">
-                <div class="card-header" style="background:#fff5f5;border-color:#fca5a5;">
-                    <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:#b91c1c;font-weight:700;">
-                        <i class="bi bi-shield-check me-1"></i> {% trans "Admin Director Note" %}
-                    </span>
-                    <small class="text-muted fw-normal ms-1">({% trans "not visible to employee" %})</small>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-sm-6">
-                            <div style="font-size:0.75rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.06em;">{% trans "Director's View" %}</div>
-                            <div class="mt-1 fw-bold" style="color:#b91c1c;">{{ record.get_director_proposed_sanction_display }}</div>
-                        </div>
-                        {% if record.director_proposed_note %}
-                        <div class="col-12">
-                            <div style="font-size:0.75rem;color:#9ab4c0;text-transform:uppercase;letter-spacing:0.06em;">{% trans "Director Notes" %}</div>
-                            <div class="mt-2 p-3 rounded-2" style="background:#fee2e2;border:1px solid #fca5a5;font-size:0.875rem;">
-                                {{ record.director_proposed_note|linebreaks }}
-                            </div>
-                        </div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-
-            {% if request.user.is_superuser or request.user.employee.role == 'admin_director' %}
-            <div class="card mb-3" style="border:1.5px solid #fca5a5;background:#fff5f5;">
-                <div class="card-header" style="background:#fff5f5;border-color:#fca5a5;">
-                    <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:#b91c1c;font-weight:700;">
-                        <i class="bi bi-shield-check me-1"></i> {% trans "Admin Director — Add Remarks" %}
-                    </span>
-                    <small class="text-muted fw-normal ms-1">({% trans "not visible to employee" %})</small>
-                </div>
-                <div class="card-body">
-                    <form method="post" action="{% url 'discipline:propose_sanction' record.pk %}">
-                        {% csrf_token %}
-                        <input type="hidden" name="role" value="director">
-                        <div class="row g-2">
-                            <div class="col-sm-6">
-                                <label class="form-label" style="font-size:0.82rem;">{% trans "Director's View (optional)" %}</label>
-                                <select name="proposed_sanction" class="form-select form-select-sm">
-                                    <option value="">— {% trans "Select" %} —</option>
-                                    <option value="written_caution" {% if record.director_proposed_sanction == 'written_caution' %}selected{% endif %}>{% trans "Written Caution" %}</option>
-                                    <option value="final_warning" {% if record.director_proposed_sanction == 'final_warning' %}selected{% endif %}>{% trans "Final Written Warning" %}</option>
-                                    <option value="suspension" {% if record.director_proposed_sanction == 'suspension' %}selected{% endif %}>{% trans "Suspension" %}</option>
-                                    <option value="dismissal" {% if record.director_proposed_sanction == 'dismissal' %}selected{% endif %}>{% trans "Dismissal" %}</option>
-                                    <option value="no_further_action" {% if record.director_proposed_sanction == 'no_further_action' %}selected{% endif %}>{% trans "No Further Action" %}</option>
-                                </select>
-                            </div>
-                            <div class="col-12">
-                                <textarea name="proposed_note" class="form-control form-control-sm" rows="2"
-                                    placeholder="{% trans "Director remarks (optional)..." %}">{{ record.director_proposed_note }}</textarea>
-                            </div>
-                            <div class="col-12">
-                                <button type="submit" class="btn btn-danger btn-sm">
-                                    <i class="bi bi-check2 me-1"></i> {% trans "Save Remarks" %}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- Step 3 — HR Issue Final Discipline (unlocked as soon as HR submits Step 2) -->
             {% if record.hr_proposed_sanction and record.hr_proposed_sanction != 'no_further_action' %}
             {% if request.user.is_superuser or request.user.employee.is_hr %}
-            <div class="alert alert-success mb-4" >
+            <div class="alert alert-success mb-4">
                 <i class="bi bi-check-circle-fill me-2"></i>
                 <strong>{% trans "HR sanction review complete." %}</strong>
-                {% trans "You can now issue the formal discipline notice to the employee." %}
                 <div class="mt-2">
                     <a href="{% url 'discipline:issue' %}?prefill_employee={{ record.employee.pk }}&prefill_type={{ record.hr_proposed_sanction }}"
                        class="btn btn-success btn-sm">
@@ -505,11 +744,9 @@
             {% endif %}
 
             {% endif %}
-            <!-- ══ END WORKFLOW ══ -->
 
             <!-- Internal notes -->
-            {% if record.notes %}
-            {% if request.user.is_superuser or request.user.employee.is_hr or request.user.employee.is_director or record.issued_by == request.user %}
+            {% if record.notes and is_priv %}
             <div class="card mb-4">
                 <div class="card-header"><i class="bi bi-lock me-2"></i>{% trans "Internal Notes" %} <small class="text-muted fw-normal">({% trans "not visible to employee" %})</small></div>
                 <div class="card-body">
@@ -517,15 +754,64 @@
                 </div>
             </div>
             {% endif %}
+
+            <!-- Case Timeline / Comments -->
+            {% if comments or is_priv or is_own_record %}
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-clock-history me-2"></i>{% trans "Case Timeline" %}</div>
+                <div class="card-body">
+                    {% for c in comments %}
+                    <div class="d-flex gap-2 mb-3">
+                        <div class="flex-shrink-0">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:32px;height:32px;background:{% if c.is_internal %}#fef3c7{% else %}#e0f2fe{% endif %};font-size:.75rem;font-weight:700;color:#374151;">
+                                {% if c.author %}{{ c.author.first_name|first }}{{ c.author.last_name|first }}{% else %}?{% endif %}
+                            </div>
+                        </div>
+                        <div style="flex:1;">
+                            <div style="font-size:.78rem;color:#6b7a8d;">
+                                <strong>{% if c.author %}{{ c.author.get_full_name }}{% else %}System{% endif %}</strong>
+                                · {{ c.created_at|date:"d M Y H:i" }}
+                                {% if c.is_internal %}<span class="badge" style="background:#fde68a;color:#92400e;font-size:.6rem;">{% trans "Internal" %}</span>{% endif %}
+                            </div>
+                            <div style="font-size:.85rem;">{{ c.text|linebreaks }}</div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted small">{% trans "No comments yet." %}</p>
+                    {% endfor %}
+
+                    {% if is_priv or is_own_record %}
+                    <form method="post" action="{% url 'discipline:add_comment' record.pk %}" class="mt-3 pt-3 border-top">
+                        {% csrf_token %}
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <textarea name="comment_text" class="form-control form-control-sm" rows="2" placeholder="{% trans 'Add a comment...' %}" required></textarea>
+                            </div>
+                            <div class="col-12 d-flex gap-2 align-items-center">
+                                {% if is_priv %}
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="is_internal" value="1" id="internalCheck" checked>
+                                    <label class="form-check-label" for="internalCheck" style="font-size:.8rem;">{% trans "Internal only" %}</label>
+                                </div>
+                                {% endif %}
+                                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-send me-1"></i>{% trans "Post" %}</button>
+                            </div>
+                        </div>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
             {% endif %}
 
             {% if record.action_type == 'dismissal' %}
             <div class="alert alert-danger">
                 <i class="bi bi-exclamation-octagon-fill me-2"></i>
                 <strong>{% trans "Dismissal Notice:" %}</strong> {% trans "HR and Admin must manually deactivate this employee's account." %}
+                {% if is_priv %}
                 <a href="{% url 'accounts:employee_edit' record.employee.pk %}" class="alert-link ms-2">
                     {% trans "Go to Employee Profile" %} <i class="bi bi-arrow-right ms-1"></i>
                 </a>
+                {% endif %}
             </div>
             {% endif %}
 
@@ -533,28 +819,23 @@
     </div>
 
     {% if request.user.is_superuser or request.user.employee.role == 'admin_director' %}
-    <!-- Delete Record Confirmation Modal -->
-    <div class="modal fade" id="deleteRecordModal" tabindex="-1" aria-labelledby="deleteRecordModalLabel" aria-hidden="true">
+    <!-- Delete Record Modal -->
+    <div class="modal fade" id="deleteRecordModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title" id="deleteRecordModalLabel"><i class="bi bi-trash3 me-2"></i>{% trans "Delete Discipline Record" %}</h5>
+                    <h5 class="modal-title"><i class="bi bi-trash3 me-2"></i>{% trans "Delete Discipline Record" %}</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <p>{% blocktrans with action=record.get_action_type_display name=record.employee.get_full_name %}You are about to <strong>permanently delete</strong> this <strong>{{ action }}</strong> record for <strong>{{ name }}</strong>.{% endblocktrans %}</p>
-                    <p class="text-muted mb-0" style="font-size:.875rem;">{% trans "This action cannot be undone. The record will be completely erased — no trace will remain in the system." %}</p>
-                    {% if record.action_type == 'suspension' %}
-                    <div class="alert alert-warning mt-3 mb-0" style="font-size:.85rem;">
-                        <i class="bi bi-info-circle me-1"></i> {% trans "Deleting this suspension record will also lift any active suspension restriction on this employee's account." %}
-                    </div>
-                    {% endif %}
+                    <p class="text-muted mb-0" style="font-size:.875rem;">{% trans "This action cannot be undone." %}</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                     <form method="post" action="{% url 'discipline:delete' record.pk %}">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-danger"><i class="bi bi-trash3 me-1"></i>{% trans "Yes, Delete Record" %}</button>
+                        <button type="submit" class="btn btn-danger"><i class="bi bi-trash3 me-1"></i>{% trans "Yes, Delete" %}</button>
                     </form>
                 </div>
             </div>

@@ -2,14 +2,18 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db import models
 from django.db.models import Q, F
 from django.urls import reverse
-from django.urls import reverse
+from django.utils import timezone
 from datetime import date
 
 from accounts.models import Employee
-from .models import DisciplineRecord, DisciplineDocument
+from .models import (
+    DisciplineRecord, DisciplineDocument, DisciplineInvestigation,
+    DisciplineAppeal, CorrectiveAction, DisciplineComment, Grievance,
+)
 
 
 def _save_discipline_docs(record, files, user):
@@ -444,7 +448,6 @@ def execute_proposal(request, pk):
 
 @login_required
 def discipline_list(request):
-    _process_pending_dismissals()
     emp = get_employee(request)
     is_super = request.user.is_superuser
 
@@ -452,7 +455,6 @@ def discipline_list(request):
     is_submitter = emp and is_proposal_only_role(emp)
 
     if not (is_privileged or is_submitter):
-        # Regular employees go to their personal notices
         return redirect('discipline:my_notices')
 
     # Build queryset
@@ -474,10 +476,14 @@ def discipline_list(request):
         records = DisciplineRecord.objects.none()
         proposals = DisciplineRecord.objects.none()
 
-    # Filters (apply to formal records only)
+    # Filters
     type_filter = request.GET.get('type', '')
     if type_filter:
         records = records.filter(action_type=type_filter)
+
+    status_filter = request.GET.get('status', '')
+    if status_filter:
+        records = records.filter(status=status_filter)
 
     dept_filter = request.GET.get('dept', '')
     if dept_filter and is_privileged:
@@ -494,6 +500,11 @@ def discipline_list(request):
             Q(employee__user__last_name__icontains=name_filter)
         )
 
+    # Pagination
+    paginator = Paginator(records, 25)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
     from accounts.models import Department
     departments = Department.objects.all()
 
@@ -504,24 +515,33 @@ def discipline_list(request):
             action_type='dismissal', is_proposal=False
         ).select_related('employee__user').order_by('-date_issued')[:10]
 
+    # Grievances count for badge
+    pending_grievances = 0
+    if is_privileged:
+        pending_grievances = Grievance.objects.filter(status__in=['submitted', 'under_review']).count()
+
     all_employees = (
         Employee.objects.filter(is_active=True).select_related('user', 'department').order_by('user__last_name')
         if is_privileged else Employee.objects.none()
     )
 
     return render(request, 'discipline/list.html', {
-        'records': records,
+        'records': page_obj,
         'proposals': proposals,
         'type_filter': type_filter,
+        'status_filter': status_filter,
         'dept_filter': dept_filter,
         'emp_filter': emp_filter,
         'name_filter': name_filter,
         'departments': departments,
         'all_employees': all_employees,
         'action_types': DisciplineRecord.ACTION_CHOICES,
+        'status_choices': DisciplineRecord.STATUS_CHOICES,
         'dismissal_alert': dismissal_alert,
         'is_privileged': is_privileged,
         'is_submitter': is_submitter,
+        'pending_grievances': pending_grievances,
+        'page_obj': page_obj,
     })
 
 
@@ -588,10 +608,28 @@ def discipline_detail(request, pk):
         and record.director_proposed_sanction == 'no_further_action'
         and not record.recommended_sanction
     )
+
+    is_own_record = emp and record.employee == emp
+    is_priv = is_super or (emp and (emp.is_hr() or emp.role == 'admin_director' or emp.is_ceo()))
+
+    investigations = record.investigations.select_related('investigator__user', 'assigned_by')
+    appeals = record.appeals.select_related('appellant__user', 'reviewed_by')
+    corrective_actions = record.corrective_actions.all()
+    comments = record.comments.select_related('author')
+    # Non-privileged users see only non-internal comments
+    if not is_priv:
+        comments = comments.filter(is_internal=False)
+
     return render(request, 'discipline/detail.html', {
         'record': record,
         'is_direct_issue': is_direct_issue,
         'can_manage_documents': can_manage_record_documents(record, request.user, emp),
+        'is_own_record': is_own_record,
+        'is_priv': is_priv,
+        'investigations': investigations,
+        'appeals': appeals,
+        'corrective_actions': corrective_actions,
+        'comments': comments,
     })
 
 
@@ -840,3 +878,676 @@ def discipline_delete_doc(request, doc_pk):
     doc.delete()
     messages.success(request, "Document removed.")
     return redirect('discipline:detail', pk=record_pk)
+
+
+# ── Employee Response / Acknowledgment ────────────────────────────────────────
+
+@login_required
+@require_POST
+def employee_respond(request, pk):
+    """Employee submits a written response or acknowledgment to a discipline notice."""
+    record = get_object_or_404(DisciplineRecord, pk=pk, is_proposal=False)
+    emp = get_employee(request)
+    if not emp or record.employee != emp:
+        messages.error(request, "You can only respond to your own discipline notices.")
+        return redirect('discipline:my_notices')
+
+    response_text = request.POST.get('response', '').strip()
+    acknowledge = request.POST.get('acknowledge') == '1'
+
+    if response_text:
+        record.employee_response = response_text
+        record.employee_response_date = timezone.now()
+        record.save(update_fields=['employee_response', 'employee_response_date'])
+        messages.success(request, "Your response has been recorded.")
+        # Notify HR
+        from notifications.utils import notify
+        for hr in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
+            notify(
+                hr.user,
+                title=f'Employee Response: {record.case_number}',
+                message=f'{emp.get_full_name()} has submitted a response to discipline case {record.case_number}.',
+                notification_type='discipline',
+                url=reverse('discipline:detail', kwargs={'pk': record.pk}),
+            )
+
+    if acknowledge and not record.employee_acknowledged:
+        record.employee_acknowledged = True
+        record.acknowledged_at = timezone.now()
+        record.save(update_fields=['employee_acknowledged', 'acknowledged_at'])
+        messages.success(request, "You have acknowledged receipt of this notice.")
+
+    return redirect('discipline:detail', pk=pk)
+
+
+# ── Case Status Management ────────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def update_case_status(request, pk):
+    """HR/Director updates the lifecycle status of a discipline case."""
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director'))):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:list')
+
+    record = get_object_or_404(DisciplineRecord, pk=pk)
+    new_status = request.POST.get('status', '')
+    resolution_notes = request.POST.get('resolution_notes', '').strip()
+
+    valid_statuses = dict(DisciplineRecord.STATUS_CHOICES)
+    if new_status not in valid_statuses:
+        messages.error(request, "Invalid status.")
+        return redirect('discipline:detail', pk=pk)
+
+    old_status = record.status
+    record.status = new_status
+    if new_status in ('resolved', 'closed') and not record.resolved_at:
+        record.resolved_at = timezone.now()
+    if resolution_notes:
+        record.resolution_notes = resolution_notes
+    record.save()
+
+    # Auto-create comment for the status change
+    DisciplineComment.objects.create(
+        record=record,
+        author=request.user,
+        text=f'Status changed from {dict(DisciplineRecord.STATUS_CHOICES).get(old_status, old_status)} '
+             f'to {valid_statuses[new_status]}.'
+             + (f' Notes: {resolution_notes}' if resolution_notes else ''),
+        is_internal=True,
+    )
+
+    from dashboard.models import AuditLog
+    AuditLog.log(
+        request, AuditLog.ACTION_DISCIPLINE,
+        f'Case {record.case_number} status changed: {old_status} → {new_status}.',
+        target_user=record.employee.user,
+    )
+    messages.success(request, f"Case status updated to {valid_statuses[new_status]}.")
+    return redirect('discipline:detail', pk=pk)
+
+
+# ── Hearing Management ────────────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def schedule_hearing(request, pk):
+    """HR schedules a disciplinary hearing."""
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director'))):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:detail', pk=pk)
+
+    record = get_object_or_404(DisciplineRecord, pk=pk)
+    hearing_date_str = request.POST.get('hearing_date', '')
+    hearing_location = request.POST.get('hearing_location', '').strip()
+
+    if not hearing_date_str:
+        messages.error(request, "Hearing date is required.")
+        return redirect('discipline:detail', pk=pk)
+
+    from datetime import datetime
+    try:
+        record.hearing_date = datetime.fromisoformat(hearing_date_str)
+    except (ValueError, TypeError):
+        messages.error(request, "Invalid date format.")
+        return redirect('discipline:detail', pk=pk)
+
+    record.hearing_location = hearing_location
+    record.status = DisciplineRecord.STATUS_HEARING_SCHEDULED
+    record.save()
+
+    # Notify employee
+    from notifications.utils import notify
+    notify(
+        record.employee.user,
+        title=f'Disciplinary Hearing Scheduled — {record.case_number}',
+        message=f'A hearing has been scheduled for {record.hearing_date.strftime("%d %B %Y at %H:%M")}. '
+                f'Location: {hearing_location or "TBA"}. Please attend.',
+        notification_type='discipline',
+        url=reverse('discipline:detail', kwargs={'pk': record.pk}),
+    )
+
+    DisciplineComment.objects.create(
+        record=record, author=request.user,
+        text=f'Hearing scheduled for {record.hearing_date.strftime("%d %B %Y at %H:%M")}. '
+             f'Location: {hearing_location or "TBA"}.',
+        is_internal=False,
+    )
+    messages.success(request, "Hearing scheduled. Employee has been notified.")
+    return redirect('discipline:detail', pk=pk)
+
+
+# ── Investigation Management ─────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def start_investigation(request, pk):
+    """HR assigns an investigator to a discipline case."""
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director'))):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:detail', pk=pk)
+
+    record = get_object_or_404(DisciplineRecord, pk=pk)
+    investigator_id = request.POST.get('investigator')
+    if not investigator_id:
+        messages.error(request, "Please select an investigator.")
+        return redirect('discipline:detail', pk=pk)
+
+    try:
+        investigator = Employee.objects.get(pk=investigator_id, is_active=True)
+    except Employee.DoesNotExist:
+        messages.error(request, "Invalid employee selected.")
+        return redirect('discipline:detail', pk=pk)
+
+    investigation = DisciplineInvestigation.objects.create(
+        record=record,
+        investigator=investigator,
+        assigned_by=request.user,
+    )
+    record.status = DisciplineRecord.STATUS_UNDER_INVESTIGATION
+    record.save(update_fields=['status'])
+
+    from notifications.utils import notify
+    notify(
+        investigator.user,
+        title=f'Investigation Assigned — {record.case_number}',
+        message=f'You have been assigned to investigate discipline case {record.case_number} '
+                f'regarding {record.employee.get_full_name()}.',
+        notification_type='discipline',
+        url=reverse('discipline:detail', kwargs={'pk': record.pk}),
+    )
+
+    DisciplineComment.objects.create(
+        record=record, author=request.user,
+        text=f'Investigation assigned to {investigator.get_full_name()}.',
+        is_internal=True,
+    )
+    messages.success(request, f"Investigation assigned to {investigator.get_full_name()}.")
+    return redirect('discipline:detail', pk=pk)
+
+
+@login_required
+@require_POST
+def complete_investigation(request, inv_pk):
+    """Investigator or HR completes an investigation with findings."""
+    investigation = get_object_or_404(DisciplineInvestigation, pk=inv_pk)
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+
+    # Only the investigator, HR, or superuser can complete
+    is_investigator = emp and investigation.investigator == emp
+    is_hr = emp and emp.is_hr()
+    if not (is_super or is_investigator or is_hr):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:detail', pk=investigation.record.pk)
+
+    findings = request.POST.get('findings', '').strip()
+    recommendation = request.POST.get('recommendation', '').strip()
+    status = request.POST.get('inv_status', 'completed')
+
+    if not findings:
+        messages.error(request, "Findings are required.")
+        return redirect('discipline:detail', pk=investigation.record.pk)
+
+    investigation.findings = findings
+    investigation.recommendation = recommendation
+    investigation.status = status if status in ('completed', 'inconclusive') else 'completed'
+    investigation.completed_at = timezone.now()
+    investigation.save()
+
+    DisciplineComment.objects.create(
+        record=investigation.record, author=request.user,
+        text=f'Investigation completed ({investigation.get_status_display()}). '
+             f'Findings: {findings[:200]}...' if len(findings) > 200 else
+             f'Investigation completed ({investigation.get_status_display()}). Findings: {findings}',
+        is_internal=True,
+    )
+
+    # Notify HR
+    from notifications.utils import notify
+    for hr in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
+        notify(
+            hr.user,
+            title=f'Investigation Complete: {investigation.record.case_number}',
+            message=f'The investigation for case {investigation.record.case_number} has been completed '
+                    f'by {investigation.investigator.get_full_name() if investigation.investigator else "Unknown"}.',
+            notification_type='discipline',
+            url=reverse('discipline:detail', kwargs={'pk': investigation.record.pk}),
+        )
+
+    messages.success(request, "Investigation findings submitted.")
+    return redirect('discipline:detail', pk=investigation.record.pk)
+
+
+# ── Appeal Management ─────────────────────────────────────────────────────────
+
+@login_required
+def submit_appeal(request, pk):
+    """Employee submits an appeal against a discipline notice."""
+    record = get_object_or_404(DisciplineRecord, pk=pk, is_proposal=False)
+    emp = get_employee(request)
+    if not emp or record.employee != emp:
+        messages.error(request, "You can only appeal your own discipline notices.")
+        return redirect('discipline:my_notices')
+
+    # Check if already has a pending appeal
+    if record.appeals.filter(status__in=['pending', 'under_review']).exists():
+        messages.warning(request, "You already have a pending appeal for this case.")
+        return redirect('discipline:detail', pk=pk)
+
+    if request.method == 'POST':
+        grounds = request.POST.get('grounds', '').strip()
+        doc = request.FILES.get('supporting_document')
+
+        if not grounds:
+            messages.error(request, "Please provide grounds for your appeal.")
+            return render(request, 'discipline/submit_appeal.html', {'record': record})
+
+        appeal = DisciplineAppeal(
+            record=record,
+            appellant=emp,
+            grounds=grounds,
+        )
+        if doc:
+            from leave_system.file_utils import validate_upload
+            ok, error = validate_upload(doc)
+            if ok:
+                appeal.supporting_document = doc
+            else:
+                messages.error(request, f"Document: {error}")
+                return render(request, 'discipline/submit_appeal.html', {'record': record})
+
+        appeal.save()
+        record.status = DisciplineRecord.STATUS_APPEALED
+        record.save(update_fields=['status'])
+
+        DisciplineComment.objects.create(
+            record=record, author=request.user,
+            text=f'Appeal submitted by {emp.get_full_name()}.',
+            is_internal=False,
+        )
+
+        # Notify HR and Director
+        from notifications.utils import notify
+        detail_url = reverse('discipline:detail', kwargs={'pk': record.pk})
+        for hr in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
+            notify(hr.user, title=f'Appeal Filed: {record.case_number}',
+                   message=f'{emp.get_full_name()} has filed an appeal against {record.get_action_type_display()} '
+                           f'in case {record.case_number}.',
+                   notification_type='discipline', url=detail_url)
+        for ad in Employee.objects.filter(role='admin_director', is_active=True).select_related('user'):
+            notify(ad.user, title=f'Appeal Filed: {record.case_number}',
+                   message=f'{emp.get_full_name()} has filed an appeal against {record.get_action_type_display()} '
+                           f'in case {record.case_number}.',
+                   notification_type='discipline', url=detail_url)
+
+        from dashboard.models import AuditLog
+        AuditLog.log(request, AuditLog.ACTION_DISCIPLINE,
+                     f'Appeal filed for case {record.case_number}.', target_user=emp.user)
+
+        messages.success(request, "Your appeal has been submitted. HR and the Director have been notified.")
+        return redirect('discipline:detail', pk=pk)
+
+    return render(request, 'discipline/submit_appeal.html', {'record': record})
+
+
+@login_required
+@require_POST
+def review_appeal(request, appeal_pk):
+    """HR/Director reviews and decides on an appeal."""
+    appeal = get_object_or_404(DisciplineAppeal, pk=appeal_pk)
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director'))):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:detail', pk=appeal.record.pk)
+
+    decision = request.POST.get('decision', '')
+    review_notes = request.POST.get('review_notes', '').strip()
+    outcome_sanction = request.POST.get('outcome_sanction', '').strip()
+
+    if decision not in ('upheld', 'dismissed'):
+        messages.error(request, "Please select a valid decision.")
+        return redirect('discipline:detail', pk=appeal.record.pk)
+
+    appeal.status = decision
+    appeal.reviewed_by = request.user
+    appeal.review_notes = review_notes
+    appeal.reviewed_at = timezone.now()
+    if decision == 'upheld' and outcome_sanction:
+        appeal.outcome_sanction = outcome_sanction
+    appeal.save()
+
+    record = appeal.record
+    if decision == 'upheld':
+        # Revert status to resolved; if sanction changed, update action_type
+        if outcome_sanction and outcome_sanction != record.action_type:
+            old_action = record.get_action_type_display()
+            record.action_type = outcome_sanction
+            record.save(update_fields=['action_type'])
+            DisciplineComment.objects.create(
+                record=record, author=request.user,
+                text=f'Appeal upheld. Sanction reduced from {old_action} to '
+                     f'{record.get_action_type_display()}.',
+                is_internal=False,
+            )
+        else:
+            DisciplineComment.objects.create(
+                record=record, author=request.user,
+                text=f'Appeal upheld. {review_notes}' if review_notes else 'Appeal upheld.',
+                is_internal=False,
+            )
+        record.status = DisciplineRecord.STATUS_RESOLVED
+        record.save(update_fields=['status'])
+    else:
+        DisciplineComment.objects.create(
+            record=record, author=request.user,
+            text=f'Appeal dismissed. {review_notes}' if review_notes else 'Appeal dismissed.',
+            is_internal=False,
+        )
+        record.status = DisciplineRecord.STATUS_OPEN
+        record.save(update_fields=['status'])
+
+    # Notify employee
+    from notifications.utils import notify
+    notify(
+        appeal.appellant.user,
+        title=f'Appeal Decision: {record.case_number}',
+        message=f'Your appeal for case {record.case_number} has been {appeal.get_status_display().lower()}.',
+        notification_type='discipline',
+        url=reverse('discipline:detail', kwargs={'pk': record.pk}),
+    )
+
+    messages.success(request, f"Appeal {appeal.get_status_display().lower()}.")
+    return redirect('discipline:detail', pk=record.pk)
+
+
+# ── Corrective Action Management ─────────────────────────────────────────────
+
+@login_required
+@require_POST
+def add_corrective_action(request, pk):
+    """HR adds a corrective action requirement to a case."""
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director'))):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:detail', pk=pk)
+
+    record = get_object_or_404(DisciplineRecord, pk=pk)
+    description = request.POST.get('ca_description', '').strip()
+    due_date = request.POST.get('ca_due_date', '')
+
+    if not description or not due_date:
+        messages.error(request, "Description and due date are required.")
+        return redirect('discipline:detail', pk=pk)
+
+    CorrectiveAction.objects.create(
+        record=record,
+        description=description,
+        due_date=due_date,
+        assigned_by=request.user,
+    )
+
+    # Notify employee
+    from notifications.utils import notify
+    notify(
+        record.employee.user,
+        title=f'Corrective Action Required — {record.case_number}',
+        message=f'A corrective action has been assigned to you for case {record.case_number}. '
+                f'Due by {due_date}. Please review.',
+        notification_type='discipline',
+        url=reverse('discipline:detail', kwargs={'pk': record.pk}),
+    )
+
+    DisciplineComment.objects.create(
+        record=record, author=request.user,
+        text=f'Corrective action assigned: {description[:150]}. Due: {due_date}.',
+        is_internal=False,
+    )
+    messages.success(request, "Corrective action added.")
+    return redirect('discipline:detail', pk=pk)
+
+
+@login_required
+@require_POST
+def complete_corrective_action(request, ca_pk):
+    """Mark a corrective action as completed."""
+    ca = get_object_or_404(CorrectiveAction, pk=ca_pk)
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director'))):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:detail', pk=ca.record.pk)
+
+    completion_notes = request.POST.get('completion_notes', '').strip()
+    ca.status = 'completed'
+    ca.completed_at = timezone.now()
+    ca.completion_notes = completion_notes
+    ca.save()
+
+    DisciplineComment.objects.create(
+        record=ca.record, author=request.user,
+        text=f'Corrective action completed: {ca.description[:100]}.',
+        is_internal=False,
+    )
+    messages.success(request, "Corrective action marked as completed.")
+    return redirect('discipline:detail', pk=ca.record.pk)
+
+
+# ── Comments / Timeline ──────────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def add_comment(request, pk):
+    """Add a comment to the case timeline."""
+    record = get_object_or_404(DisciplineRecord, pk=pk)
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    is_priv = is_super or (emp and (emp.is_hr() or emp.role == 'admin_director' or emp.is_ceo()))
+    is_own = emp and record.employee == emp
+
+    if not (is_priv or is_own):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:detail', pk=pk)
+
+    text = request.POST.get('comment_text', '').strip()
+    if not text:
+        messages.error(request, "Comment cannot be empty.")
+        return redirect('discipline:detail', pk=pk)
+
+    is_internal = request.POST.get('is_internal') == '1' and is_priv
+    DisciplineComment.objects.create(
+        record=record, author=request.user, text=text, is_internal=is_internal,
+    )
+    messages.success(request, "Comment added.")
+    return redirect('discipline:detail', pk=pk)
+
+
+# ── Grievance Management ─────────────────────────────────────────────────────
+
+@login_required
+def submit_grievance(request):
+    """Employee submits a formal grievance."""
+    emp = get_employee(request)
+    if not emp:
+        messages.error(request, "Employee profile not found.")
+        return redirect('dashboard:home')
+
+    if request.method == 'POST':
+        category = request.POST.get('category', '')
+        subject = request.POST.get('subject', '').strip()
+        description = request.POST.get('description', '').strip()
+        against_id = request.POST.get('against_employee') or None
+        doc = request.FILES.get('supporting_document')
+
+        if not category or not subject or not description:
+            messages.error(request, "Category, subject, and description are required.")
+            return render(request, 'discipline/submit_grievance.html', {
+                'categories': Grievance.CATEGORY_CHOICES,
+                'posted': {'category': category, 'subject': subject, 'description': description},
+            })
+
+        grievance = Grievance(
+            employee=emp,
+            category=category,
+            subject=subject,
+            description=description,
+        )
+        if against_id:
+            try:
+                grievance.against_employee = Employee.objects.get(pk=against_id, is_active=True)
+            except Employee.DoesNotExist:
+                pass
+        if doc:
+            from leave_system.file_utils import validate_upload
+            ok, error = validate_upload(doc)
+            if ok:
+                grievance.supporting_document = doc
+            else:
+                messages.error(request, f"Document: {error}")
+                return render(request, 'discipline/submit_grievance.html', {
+                    'categories': Grievance.CATEGORY_CHOICES,
+                    'posted': {'category': category, 'subject': subject, 'description': description},
+                })
+
+        grievance.save()
+
+        # Notify HR
+        from notifications.utils import notify
+        for hr in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
+            notify(
+                hr.user,
+                title=f'New Grievance Filed: {grievance.grievance_number}',
+                message=f'{emp.get_full_name()} has filed a grievance: {subject}.',
+                notification_type='discipline',
+                url=reverse('discipline:grievance_detail', kwargs={'pk': grievance.pk}),
+            )
+
+        from dashboard.models import AuditLog
+        AuditLog.log(request, AuditLog.ACTION_DISCIPLINE,
+                     f'Grievance {grievance.grievance_number} filed by {emp.get_full_name()}: {subject}.',
+                     target_user=emp.user)
+
+        messages.success(request, f"Grievance {grievance.grievance_number} submitted. HR has been notified.")
+        return redirect('discipline:my_grievances')
+
+    employees = Employee.objects.filter(is_active=True).exclude(pk=emp.pk).select_related(
+        'user').order_by('user__last_name')
+    return render(request, 'discipline/submit_grievance.html', {
+        'categories': Grievance.CATEGORY_CHOICES,
+        'employees': employees,
+        'posted': {},
+    })
+
+
+@login_required
+def my_grievances(request):
+    """Employee's own grievances."""
+    emp = get_employee(request)
+    if not emp:
+        messages.error(request, "Employee profile not found.")
+        return redirect('dashboard:home')
+    grievances = Grievance.objects.filter(employee=emp).order_by('-submitted_at')
+    return render(request, 'discipline/my_grievances.html', {'grievances': grievances})
+
+
+@login_required
+def grievance_list(request):
+    """HR grievance management list."""
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director' or emp.is_ceo()))):
+        messages.error(request, "Access denied.")
+        return redirect('dashboard:home')
+
+    grievances = Grievance.objects.select_related(
+        'employee__user', 'employee__department', 'against_employee__user', 'assigned_to__user'
+    ).order_by('-submitted_at')
+
+    status_filter = request.GET.get('status', '')
+    if status_filter:
+        grievances = grievances.filter(status=status_filter)
+
+    paginator = Paginator(grievances, 20)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    return render(request, 'discipline/grievance_list.html', {
+        'grievances': page_obj,
+        'page_obj': page_obj,
+        'status_filter': status_filter,
+        'status_choices': Grievance.STATUS_CHOICES,
+    })
+
+
+@login_required
+def grievance_detail(request, pk):
+    """View grievance details."""
+    grievance = get_object_or_404(Grievance.objects.select_related(
+        'employee__user', 'employee__department', 'against_employee__user',
+        'assigned_to__user', 'discipline_record',
+    ), pk=pk)
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    is_priv = is_super or (emp and (emp.is_hr() or emp.role == 'admin_director' or emp.is_ceo()))
+    is_own = emp and grievance.employee == emp
+
+    if not (is_priv or is_own):
+        messages.error(request, "Access denied.")
+        return redirect('dashboard:home')
+
+    return render(request, 'discipline/grievance_detail.html', {
+        'grievance': grievance,
+        'is_priv': is_priv,
+    })
+
+
+@login_required
+@require_POST
+def update_grievance(request, pk):
+    """HR updates grievance status/assignment."""
+    emp = get_employee(request)
+    is_super = request.user.is_superuser
+    if not (is_super or (emp and (emp.is_hr() or emp.role == 'admin_director'))):
+        messages.error(request, "Access denied.")
+        return redirect('discipline:grievance_list')
+
+    grievance = get_object_or_404(Grievance, pk=pk)
+    new_status = request.POST.get('status', '')
+    assigned_to_id = request.POST.get('assigned_to') or None
+    resolution_notes = request.POST.get('resolution_notes', '').strip()
+
+    if new_status and new_status in dict(Grievance.STATUS_CHOICES):
+        grievance.status = new_status
+        if new_status == 'resolved' and not grievance.resolved_at:
+            grievance.resolved_at = timezone.now()
+
+    if assigned_to_id:
+        try:
+            grievance.assigned_to = Employee.objects.get(pk=assigned_to_id, is_active=True)
+        except Employee.DoesNotExist:
+            pass
+
+    if resolution_notes:
+        grievance.resolution_notes = resolution_notes
+
+    grievance.save()
+
+    # Notify employee of status change
+    from notifications.utils import notify
+    notify(
+        grievance.employee.user,
+        title=f'Grievance Update: {grievance.grievance_number}',
+        message=f'Your grievance has been updated. Status: {grievance.get_status_display()}.',
+        notification_type='discipline',
+        url=reverse('discipline:grievance_detail', kwargs={'pk': grievance.pk}),
+    )
+
+    messages.success(request, f"Grievance {grievance.grievance_number} updated.")
+    return redirect('discipline:grievance_detail', pk=pk)
