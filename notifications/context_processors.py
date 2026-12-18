@@ -15,6 +15,7 @@ def notifications_ctx(request):
         pending_leave_count = 0
         pending_ceo_leave_count = 0
         pending_manager_leave_count = 0
+        pending_deputy_leave_count = 0
         pending_medical_lm_count = 0
         pending_medical_hr_count = 0
         pending_discipline_proposals = 0
@@ -96,6 +97,18 @@ def notifications_ctx(request):
                     Q(employee__role__in=('admin_director', 'medical_director')) | Q(employee__reports_to_ceo=True)
                 ).count()
 
+            # Deputy Director badge
+            if is_super or emp.is_deputy_admin_director():
+                from leaves.models import DeputyExemption
+                deputy_qs = LeaveRequest.objects.filter(
+                    status=LeaveRequest.STATUS_HR_APPROVED
+                ).exclude(
+                    Q(employee__role__in=('admin_director', 'medical_director')) | Q(employee__reports_to_ceo=True)
+                )
+                pending_deputy_leave_count = sum(
+                    1 for lr in deputy_qs if not DeputyExemption.is_exempt(lr.employee)
+                )
+
             # Leave queue badge — role-specific, matches exactly what the target view shows
             from leaves.models import LeaveRequest
             from django.urls import reverse
@@ -110,9 +123,12 @@ def notifications_ctx(request):
                 pending_discipline_proposals = DisciplineRecord.objects.filter(
                     is_proposal=True
                 ).count()
+            elif emp.role == 'deputy_admin_director' or emp.acting_role == 'deputy_admin_director':
+                pending_leave_count = pending_deputy_leave_count
+                pending_leave_url = reverse('leaves:deputy_approvals')
             elif emp.role in ('admin_director', 'finance_director') or emp.acting_role in ('admin_director', 'finance_director'):
                 pending_leave_count = LeaveRequest.objects.filter(
-                    status=LeaveRequest.STATUS_HR_APPROVED
+                    Q(status=LeaveRequest.STATUS_HR_APPROVED) | Q(status=LeaveRequest.STATUS_DEPUTY_APPROVED)
                 ).exclude(
                     Q(employee__role__in=('admin_director', 'medical_director')) | Q(employee__reports_to_ceo=True)
                 ).count()
@@ -196,6 +212,7 @@ def notifications_ctx(request):
             'pending_leave_count': pending_leave_count,
             'pending_ceo_leave_count': pending_ceo_leave_count,
             'pending_manager_leave_count': pending_manager_leave_count,
+            'pending_deputy_leave_count': pending_deputy_leave_count,
             'pending_leave_url': pending_leave_url,
             'pending_medical_lm_count': pending_medical_lm_count,
             'pending_medical_hr_count': pending_medical_hr_count,
@@ -223,6 +240,7 @@ def notifications_ctx(request):
             'pending_leave_count': 0,
             'pending_ceo_leave_count': 0,
             'pending_manager_leave_count': 0,
+            'pending_deputy_leave_count': 0,
             'pending_leave_url': '',
             'pending_medical_lm_count': 0,
             'pending_medical_hr_count': 0,

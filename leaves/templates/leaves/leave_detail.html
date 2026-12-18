@@ -138,6 +138,20 @@
                     </div>
                     {% endif %}
 
+                    {% if leave.deputy_action_by %}
+                    <div class="timeline-item">
+                        <div class="timeline-dot" style="background:{% if leave.status == 'rejected_deputy' %}#e53e3e{% else %}#1a8fa0{% endif %};"></div>
+                        <div class="fw-semibold" style="font-size:.85rem;">
+                            Deputy Director {% if leave.status == 'rejected_deputy' %}Rejected{% else %}Approved{% endif %}
+                            {% if leave.deputy_is_delegated %}<span class="badge bg-warning text-dark ms-1" style="font-size:.65rem;">Acting as Director</span>{% endif %}
+                        </div>
+                        <div class="text-muted" style="font-size:.75rem;">{{ leave.deputy_action_date|date:"M d, Y H:i" }} · by {{ leave.deputy_action_by.get_full_name }}</div>
+                        {% if leave.deputy_remarks %}
+                        <div style="font-size:.78rem;background:#f8fafc;border-radius:8px;padding:8px 10px;margin-top:4px;color:#6b7a8d;">{{ leave.deputy_remarks }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
                     {% if leave.director_action_by %}
                     <div class="timeline-item" style="margin-bottom:0;">
                         <div class="timeline-dot" style="background:{% if leave.status == 'rejected_director' %}#e53e3e{% else %}#1a8fa0{% endif %};"></div>
@@ -296,7 +310,8 @@
                             <option value="cancelled">Cancelled / Voided</option>
                             <option value="pending">Revert to Pending</option>
                             <option value="manager_approved">Pending HR Approval</option>
-                            <option value="hr_approved">Pending Director Approval</option>
+                            <option value="hr_approved">Pending Deputy/Director Approval</option>
+                            <option value="deputy_approved">Deputy Approved — Pending Director</option>
                         </select>
                     </div>
                     <div class="mb-3">

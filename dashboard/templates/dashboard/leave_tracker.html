@@ -82,18 +82,23 @@
                     <td class="td-opt" style="font-size:.82rem;color:#6b7a8d;">{{ e.position|default:"—" }}</td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
+                            {% if b %}
                             <strong>{{ b.total_entitlement }}</strong>
                             <span style="font-size:.7rem;color:#9ab4c0;">{% trans "days" %}</span>
+                            {% else %}
+                            <span class="text-muted">{% trans "Not configured" %}</span>
+                            {% endif %}
                             {% if request.user.is_superuser or request.user.employee.is_hr %}
                             <button type="button" class="btn btn-sm p-0"
                                 title="{% trans "Edit entitlement" %}"
-                                onclick="openEntitlementModal('{{ e.pk }}', '{{ e.get_full_name }}', {{ b.total_entitlement }}, {{ year }})"
+                                onclick="openEntitlementModal('{{ e.pk }}', '{{ e.get_full_name|escapejs }}', {% if b %}{{ b.total_entitlement }}{% else %}null{% endif %}, {{ year }})"
                                 style="background:none;border:none;color:#9ab4c0;font-size:.8rem;line-height:1;cursor:pointer;">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
                             {% endif %}
                         </div>
                     </td>
+                    {% if b %}
                     <td>
                         <span class="badge bg-light text-dark border">{{ b.used_days }}</span>
                     </td>
@@ -113,6 +118,9 @@
                             </div>
                         </div>
                     </td>
+                    {% else %}
+                    <td colspan="4" class="text-muted">—</td>
+                    {% endif %}
                 </tr>
                 {% endwith %}
                 {% empty %}

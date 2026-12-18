@@ -248,7 +248,7 @@
                                 {% endwith %}
 
                                 <!-- Upload more documents — one at a time (mobile-friendly) -->
-                                {% if request.user.is_superuser or request.user.employee.is_hr or request.user.employee.is_manager or request.user.employee.is_unit_head or record.issued_by == request.user %}
+                                {% if can_manage_documents %}
                                 <form method="post" action="{% url 'discipline:upload_doc' record.pk %}" enctype="multipart/form-data" class="mt-2">
                                     {% csrf_token %}
                                     <div id="docInputsDetail"></div>

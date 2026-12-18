@@ -14,6 +14,11 @@ class EmployeeInline(admin.StackedInline):
 class CustomUserAdmin(UserAdmin):
     inlines = [EmployeeInline]
 
+    def has_delete_permission(self, request, obj=None):
+        # Bulk deletion skips object-level permission checks.
+        return (obj is not None and not hasattr(obj, 'employee')
+                and super().has_delete_permission(request, obj))
+
 
 admin.site.unregister(User)
 admin.site.register(User, CustomUserAdmin)
@@ -27,6 +32,9 @@ class DepartmentAdmin(admin.ModelAdmin):
 
 @admin.register(Employee)
 class EmployeeAdmin(admin.ModelAdmin):
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     list_display = ['get_full_name', 'employee_id', 'department', 'role', 'position', 'is_active']
     list_filter = ['role', 'department', 'is_active']
     search_fields = ['user__first_name', 'user__last_name', 'employee_id']

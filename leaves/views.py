@@ -1060,30 +1060,58 @@ def hr_action(request, pk):
                     _notify_leave_hierarchy(leave, employee.get_full_name(), approved=True)
                 else:
                     leave.status = LeaveRequest.STATUS_HR_APPROVED
-                    messages.success(request, "Leave request approved by HR. Forwarded to Administration Director.")
-                    notify(
-                        leave.employee.user,
-                        'Leave Request — HR Approved',
-                        f'Your {leave.leave_type} request ({leave.start_date} → {leave.end_date}) '
-                        f'has been approved by HR and is now awaiting the Administration Director\'s final decision.',
-                        notification_type='leave_hr_approved',
-                        url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
-                    )
-                    # Notify Admin Director and Finance Director
-                    from accounts.models import Employee as _Emp
-                    for dir_emp in _Emp.objects.filter(
-                        Q(role__in=('admin_director', 'finance_director')) | Q(acting_role__in=('admin_director', 'finance_director')),
-                        is_active=True
-                    ).select_related('user'):
+                    from leaves.models import DeputyExemption
+                    is_exempt = DeputyExemption.is_exempt(leave.employee)
+                    if is_exempt:
+                        # Exempt from Deputy — go straight to Director
+                        messages.success(request, "Leave request approved by HR. Forwarded to Administration Director.")
                         notify(
-                            dir_emp.user,
-                            f'Leave Awaiting Your Approval — {leave.employee.get_full_name()}',
-                            f'{leave.employee.get_full_name()} ({leave.employee.department or "No dept"}) '
-                            f'has a {leave.leave_type} request ({leave.start_date} → {leave.end_date}, '
-                            f'{leave.total_days} day(s)) awaiting your final decision.',
+                            leave.employee.user,
+                            'Leave Request — HR Approved',
+                            f'Your {leave.leave_type} request ({leave.start_date} → {leave.end_date}) '
+                            f'has been approved by HR and is now awaiting the Administration Director\'s decision.',
                             notification_type='leave_hr_approved',
-                            url=reverse('leaves:director_action', kwargs={'pk': leave.pk}),
+                            url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
                         )
+                        from accounts.models import Employee as _Emp
+                        for dir_emp in _Emp.objects.filter(
+                            Q(role__in=('admin_director', 'finance_director')) | Q(acting_role__in=('admin_director', 'finance_director')),
+                            is_active=True
+                        ).select_related('user'):
+                            notify(
+                                dir_emp.user,
+                                f'Leave Awaiting Your Approval — {leave.employee.get_full_name()}',
+                                f'{leave.employee.get_full_name()} ({leave.employee.department or "No dept"}) '
+                                f'has a {leave.leave_type} request ({leave.start_date} → {leave.end_date}, '
+                                f'{leave.total_days} day(s)) awaiting your final decision.',
+                                notification_type='leave_hr_approved',
+                                url=reverse('leaves:director_action', kwargs={'pk': leave.pk}),
+                            )
+                    else:
+                        # Requires Deputy approval first
+                        messages.success(request, "Leave request approved by HR. Forwarded to Deputy Administrative Director.")
+                        notify(
+                            leave.employee.user,
+                            'Leave Request — HR Approved',
+                            f'Your {leave.leave_type} request ({leave.start_date} → {leave.end_date}) '
+                            f'has been approved by HR and is now awaiting the Deputy Administrative Director\'s review.',
+                            notification_type='leave_hr_approved',
+                            url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
+                        )
+                        from accounts.models import Employee as _Emp
+                        for dep_emp in _Emp.objects.filter(
+                            Q(role='deputy_admin_director') | Q(acting_role='deputy_admin_director'),
+                            is_active=True
+                        ).select_related('user'):
+                            notify(
+                                dep_emp.user,
+                                f'Leave Awaiting Your Approval — {leave.employee.get_full_name()}',
+                                f'{leave.employee.get_full_name()} ({leave.employee.department or "No dept"}) '
+                                f'has a {leave.leave_type} request ({leave.start_date} → {leave.end_date}, '
+                                f'{leave.total_days} day(s)) awaiting your review.',
+                                notification_type='leave_hr_approved',
+                                url=reverse('leaves:deputy_action', kwargs={'pk': leave.pk}),
+                            )
             else:
                 leave.status = LeaveRequest.STATUS_REJECTED_HR
                 messages.warning(request, f"Leave request #{pk} has been rejected by HR.")
@@ -1130,6 +1158,163 @@ def hr_action(request, pk):
 
 
 @login_required
+def deputy_approvals(request):
+    """Deputy Administrative Director: list of leaves awaiting their approval."""
+    employee = get_employee(request)
+    if not request.user.is_superuser and (not employee or not employee.is_deputy_admin_director()):
+        # Also allow if acting as admin_director (Deputy acts as director when delegated)
+        if not (employee and employee.acting_role in ('admin_director', 'deputy_admin_director')):
+            messages.error(request, "Access denied. Deputy Administrative Director role required.")
+            return redirect('dashboard:home')
+
+    pending = LeaveRequest.objects.filter(
+        status=LeaveRequest.STATUS_HR_APPROVED
+    ).exclude(
+        # Exclude exempt employees and those going to CEO
+        Q(employee__role__in=('admin_director', 'medical_director')) | Q(employee__reports_to_ceo=True)
+    ).select_related('employee__user', 'employee__department', 'leave_type', 'hr_action_by__user')
+
+    # Filter out exempt employees
+    from leaves.models import DeputyExemption
+    non_exempt_pks = [lr.pk for lr in pending if not DeputyExemption.is_exempt(lr.employee)]
+    pending = pending.filter(pk__in=non_exempt_pks)
+
+    return render(request, 'leaves/deputy_approvals.html', {
+        'pending_requests': pending,
+    })
+
+
+@login_required
+@_serialize_leave_write
+def deputy_action(request, pk):
+    """Deputy Administrative Director approves or rejects a leave request."""
+    employee = get_employee(request)
+    is_acting_director = employee and employee.acting_role in ('admin_director',)
+    if not request.user.is_superuser and (not employee or (
+        not employee.is_deputy_admin_director() and not is_acting_director
+    )):
+        messages.error(request, "Access denied. Deputy Administrative Director role required.")
+        return redirect('dashboard:home')
+
+    leave = get_object_or_404(LeaveRequest, pk=pk)
+
+    if leave.status != LeaveRequest.STATUS_HR_APPROVED:
+        messages.warning(
+            request,
+            f"Leave request #{pk} is not awaiting Deputy approval "
+            f"(current status: {leave.get_status_display()}). No action taken."
+        )
+        return redirect('leaves:deputy_approvals')
+
+    if request.method == 'POST':
+        form = ApprovalForm(request.POST)
+        if form.is_valid():
+            action = form.cleaned_data['action']
+            remarks = form.cleaned_data['remarks']
+            leave.deputy_action_by = employee
+            leave.deputy_action_date = timezone.now()
+            leave.deputy_remarks = remarks
+            leave.deputy_is_delegated = is_acting_director
+            if action == 'approve':
+                sig_b64 = request.POST.get('signature_data', '')
+                _save_drawn_signature(employee, sig_b64)
+                dep_sig = sig_b64 if sig_b64.startswith('data:image/') else (employee.signature_b64 or '')
+                leave.deputy_sig_b64 = dep_sig
+                if is_acting_director:
+                    # Deputy acting as Director — single decision satisfies both stages
+                    leave.director_action_by = employee
+                    leave.director_action_date = timezone.now()
+                    leave.director_remarks = f'Approved under delegated Administrative Director authority. {remarks}'.strip()
+                    leave.director_sig_b64 = dep_sig
+                    leave.status = LeaveRequest.STATUS_APPROVED
+                    _mark_advance_if_needed(leave)
+                    _notify_backup_confirmed(leave)
+                    messages.success(request, "Leave request FULLY APPROVED (Deputy acting as Administrative Director).")
+                    notify(
+                        leave.employee.user,
+                        'Leave Request — Fully Approved',
+                        f'Your {leave.leave_type} request ({leave.start_date} → {leave.end_date}, '
+                        f'{leave.total_days} day(s)) has been fully approved.',
+                        notification_type='leave_approved',
+                        url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
+                    )
+                    _notify_leave_hierarchy(leave, employee.get_full_name(), approved=True)
+                else:
+                    # Normal Deputy approval — forward to Director
+                    leave.status = LeaveRequest.STATUS_DEPUTY_APPROVED
+                    messages.success(request, "Leave request approved. Forwarded to Administration Director.")
+                    notify(
+                        leave.employee.user,
+                        'Leave Request — Deputy Director Approved',
+                        f'Your {leave.leave_type} request ({leave.start_date} → {leave.end_date}) '
+                        f'has been approved by the Deputy Administrative Director and is now awaiting '
+                        f'the Administration Director\'s final decision.',
+                        notification_type='leave_deputy_approved',
+                        url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
+                    )
+                    # Notify Admin Director
+                    from accounts.models import Employee as _Emp
+                    for dir_emp in _Emp.objects.filter(
+                        Q(role__in=('admin_director', 'finance_director')) | Q(acting_role__in=('admin_director', 'finance_director')),
+                        is_active=True
+                    ).select_related('user'):
+                        notify(
+                            dir_emp.user,
+                            f'Leave Awaiting Your Approval — {leave.employee.get_full_name()}',
+                            f'{leave.employee.get_full_name()} ({leave.employee.department or "No dept"}) '
+                            f'has a {leave.leave_type} request ({leave.start_date} → {leave.end_date}, '
+                            f'{leave.total_days} day(s)) awaiting your final decision.',
+                            notification_type='leave_deputy_approved',
+                            url=reverse('leaves:director_action', kwargs={'pk': leave.pk}),
+                        )
+            else:
+                leave.status = LeaveRequest.STATUS_REJECTED_DEPUTY
+                messages.warning(request, f"Leave request #{pk} has been rejected by Deputy Administrative Director.")
+                notify(
+                    leave.employee.user,
+                    'Leave Request — Rejected by Deputy Director',
+                    f'Your {leave.leave_type} request ({leave.start_date} → {leave.end_date}) '
+                    f'was rejected by the Deputy Administrative Director.'
+                    + (f' Remarks: {remarks}' if remarks else ''),
+                    notification_type='leave_rejected',
+                    url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
+                )
+            leave.save()
+            try:
+                from dashboard.models import AuditLog
+                audit_action = AuditLog.ACTION_LEAVE_APPROVE if action == 'approve' else AuditLog.ACTION_LEAVE_REJECT
+                AuditLog.log(
+                    request, audit_action,
+                    f"Deputy Director {'approved' if action == 'approve' else 'rejected'} leave request "
+                    f"for {leave.employee.get_full_name()} ({leave.leave_type}, {leave.start_date} → {leave.end_date})"
+                    + (' [acting as Admin Director]' if is_acting_director else ''),
+                    target_user=leave.employee.user,
+                )
+            except Exception:
+                pass
+            return redirect('leaves:deputy_approvals')
+    else:
+        form = ApprovalForm()
+
+    from django.db.models import Sum
+    year = leave.start_date.year
+    balance = LeaveBalance.objects.filter(employee=leave.employee, year=year).first()
+    used_excl = leave.employee.leave_requests.filter(
+        status='approved', start_date__year=year, leave_type__is_deductible=True
+    ).exclude(pk=leave.pk).aggregate(total=Sum('total_days'))['total'] or 0
+    balance_after = (balance.total_available if balance else 0) - used_excl - (leave.total_days if leave.leave_type.is_deductible else 0)
+    return render(request, 'leaves/action_form.html', {
+        'leave': leave,
+        'form': form,
+        'action_title': 'Deputy Administrative Director — Review',
+        'action_type': 'deputy',
+        'is_acting_director': is_acting_director,
+        'current_sig_b64': employee.signature_b64 or '',
+        'balance_after': balance_after,
+    })
+
+
+@login_required
 def director_approvals(request):
     employee = get_employee(request)
     if not request.user.is_superuser and (not employee or not employee.is_director()):
@@ -1137,7 +1322,8 @@ def director_approvals(request):
         return redirect('dashboard:home')
 
     pending = LeaveRequest.objects.filter(
-        status=LeaveRequest.STATUS_HR_APPROVED
+        Q(status=LeaveRequest.STATUS_DEPUTY_APPROVED) |
+        Q(status=LeaveRequest.STATUS_HR_APPROVED)
     ).exclude(
         # Admin Director, Medical Director, and reports_to_ceo go to CEO instead
         Q(employee__role__in=('admin_director', 'medical_director')) | Q(employee__reports_to_ceo=True)
@@ -1172,7 +1358,7 @@ def director_action(request, pk):
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
-    if leave.status != LeaveRequest.STATUS_HR_APPROVED:
+    if leave.status not in (LeaveRequest.STATUS_HR_APPROVED, LeaveRequest.STATUS_DEPUTY_APPROVED):
         messages.warning(
             request,
             f"Leave request #{pk} is not awaiting Director approval "

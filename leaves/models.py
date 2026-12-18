@@ -45,25 +45,34 @@ class LeaveRequest(models.Model):
     STATUS_MANAGER_APPROVED = 'manager_approved'
     STATUS_NURSE_SUPT_APPROVED = 'nurse_supt_approved'
     STATUS_HR_APPROVED = 'hr_approved'
+    STATUS_DEPUTY_APPROVED = 'deputy_approved'
     STATUS_APPROVED = 'approved'
     STATUS_REJECTED_UNIT_HEAD = 'rejected_unit_head'
     STATUS_REJECTED_MANAGER = 'rejected_manager'
     STATUS_REJECTED_NURSE_SUPT = 'rejected_nurse_supt'
     STATUS_REJECTED_HR = 'rejected_hr'
+    STATUS_REJECTED_DEPUTY = 'rejected_deputy'
     STATUS_REJECTED_DIRECTOR = 'rejected_director'
     STATUS_CANCELLED = 'cancelled'
+    ACTIVE_STATUSES = (
+        STATUS_PENDING, STATUS_UNIT_HEAD_APPROVED, STATUS_MANAGER_APPROVED,
+        STATUS_NURSE_SUPT_APPROVED, STATUS_HR_APPROVED, STATUS_DEPUTY_APPROVED,
+        STATUS_APPROVED,
+    )
 
     STATUS_CHOICES = [
         (STATUS_PENDING, 'Pending Approval'),
         (STATUS_UNIT_HEAD_APPROVED, 'Pending Manager Approval'),
         (STATUS_MANAGER_APPROVED, 'Pending HR Approval'),
         (STATUS_NURSE_SUPT_APPROVED, 'Pending HR Approval'),
-        (STATUS_HR_APPROVED, 'Pending Director Approval'),
+        (STATUS_HR_APPROVED, 'Pending Deputy Director Approval'),
+        (STATUS_DEPUTY_APPROVED, 'Pending Director Approval'),
         (STATUS_APPROVED, 'Approved'),
         (STATUS_REJECTED_UNIT_HEAD, 'Rejected by Unit Head'),
         (STATUS_REJECTED_MANAGER, 'Rejected by Manager'),
         (STATUS_REJECTED_NURSE_SUPT, 'Rejected by Nurse Superintendent'),
         (STATUS_REJECTED_HR, 'Rejected by HR'),
+        (STATUS_REJECTED_DEPUTY, 'Rejected by Deputy Director'),
         (STATUS_REJECTED_DIRECTOR, 'Rejected by Director'),
         (STATUS_CANCELLED, 'Cancelled'),
     ]
@@ -114,6 +123,18 @@ class LeaveRequest(models.Model):
     hr_action_date = models.DateTimeField(null=True, blank=True)
     hr_remarks = models.TextField(blank=True)
 
+    # Deputy Administrative Director action (after HR)
+    deputy_action_by = models.ForeignKey(
+        Employee, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='deputy_actions'
+    )
+    deputy_action_date = models.DateTimeField(null=True, blank=True)
+    deputy_remarks = models.TextField(blank=True)
+    deputy_is_delegated = models.BooleanField(
+        default=False,
+        help_text='True if Deputy approved under delegated Administrative Director authority.'
+    )
+
     # Administration Director action (final approval)
     director_action_by = models.ForeignKey(
         Employee, on_delete=models.SET_NULL, null=True, blank=True,
@@ -128,6 +149,7 @@ class LeaveRequest(models.Model):
     manager_sig_b64     = models.TextField(blank=True, default='')
     nurse_supt_sig_b64  = models.TextField(blank=True, default='')
     hr_sig_b64          = models.TextField(blank=True, default='')
+    deputy_sig_b64      = models.TextField(blank=True, default='')
     director_sig_b64    = models.TextField(blank=True, default='')
 
     is_advance = models.BooleanField(
@@ -185,7 +207,16 @@ class LeaveRequest(models.Model):
         """Return a context-aware status label (e.g. show NS step only for clinical staff)."""
         if self.status == self.STATUS_MANAGER_APPROVED and getattr(self.employee, 'requires_nurse_supt', False):
             return 'Pending Nurse Superintendent Approval'
+        if self.status == self.STATUS_HR_APPROVED:
+            if self.requires_deputy_approval():
+                return 'Pending Deputy Director Approval'
+            return 'Pending Director Approval'
         return self.get_status_display()
+
+    def requires_deputy_approval(self):
+        """Check if this leave request requires Deputy Admin Director approval."""
+        from leaves.models import DeputyExemption
+        return not DeputyExemption.is_exempt(self.employee)
 
     def get_status_badge(self):
         badges = {
@@ -194,11 +225,13 @@ class LeaveRequest(models.Model):
             'manager_approved': 'info',
             'nurse_supt_approved': 'info',
             'hr_approved': 'primary',
+            'deputy_approved': 'primary',
             'approved': 'success',
             'rejected_unit_head': 'danger',
             'rejected_manager': 'danger',
             'rejected_nurse_supt': 'danger',
             'rejected_hr': 'danger',
+            'rejected_deputy': 'danger',
             'rejected_director': 'danger',
             'cancelled': 'secondary',
         }
@@ -211,8 +244,10 @@ class LeaveRequest(models.Model):
             'manager_approved': 'hourglass-split',
             'nurse_supt_approved': 'hourglass-split',
             'hr_approved': 'hourglass-split',
+            'deputy_approved': 'hourglass-split',
             'approved': 'check-circle',
             'rejected_unit_head': 'x-circle',
+            'rejected_deputy': 'x-circle',
             'rejected_manager': 'x-circle',
             'rejected_nurse_supt': 'x-circle',
             'rejected_hr': 'x-circle',
@@ -225,7 +260,7 @@ class LeaveRequest(models.Model):
         return self.status in (
             self.STATUS_PENDING, self.STATUS_UNIT_HEAD_APPROVED,
             self.STATUS_MANAGER_APPROVED, self.STATUS_NURSE_SUPT_APPROVED,
-            self.STATUS_HR_APPROVED
+            self.STATUS_HR_APPROVED, self.STATUS_DEPUTY_APPROVED,
         )
 
     def is_active(self):
@@ -256,6 +291,8 @@ class LeaveBalance(models.Model):
 
     @property
     def used_days(self):
+        if hasattr(self, 'tracker_used_days'):
+            return self.tracker_used_days
         approved = self.employee.leave_requests.filter(
             status='approved',
             start_date__year=self.year,
@@ -412,3 +449,83 @@ class TentativeLeavePlan(models.Model):
 
     def is_editable(self):
         return self.status in ('draft', 'rejected')
+
+
+class DeputyExemption(models.Model):
+    """Employees/roles/departments exempted from mandatory Deputy Admin Director approval."""
+    SCOPE_EMPLOYEE = 'employee'
+    SCOPE_ROLE = 'role'
+    SCOPE_DEPARTMENT = 'department'
+    SCOPE_CHOICES = [
+        (SCOPE_EMPLOYEE, 'Individual Employee'),
+        (SCOPE_ROLE, 'Role'),
+        (SCOPE_DEPARTMENT, 'Department'),
+    ]
+
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    employee = models.ForeignKey(
+        Employee, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='deputy_exemptions',
+        help_text='For employee-level exemptions.'
+    )
+    role_value = models.CharField(
+        max_length=30, blank=True, default='',
+        help_text='For role-level exemptions (e.g. "ceo", "admin_director").'
+    )
+    department = models.ForeignKey(
+        'accounts.Department', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='deputy_exemptions',
+        help_text='For department-level exemptions.'
+    )
+    reason = models.TextField(help_text='Reason for this exemption.')
+    is_active = models.BooleanField(default=True)
+    effective_from = models.DateField()
+    effective_until = models.DateField(null=True, blank=True, help_text='Leave blank for indefinite.')
+    created_by = models.ForeignKey(
+        'auth.User', on_delete=models.SET_NULL, null=True,
+        related_name='deputy_exemptions_created'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        if self.scope == self.SCOPE_EMPLOYEE and self.employee:
+            return f'Exemption: {self.employee.get_full_name()}'
+        elif self.scope == self.SCOPE_ROLE:
+            return f'Exemption: Role={self.role_value}'
+        elif self.scope == self.SCOPE_DEPARTMENT and self.department:
+            return f'Exemption: Dept={self.department.name}'
+        return f'Exemption #{self.pk}'
+
+    def is_currently_active(self):
+        from datetime import date
+        today = date.today()
+        if not self.is_active:
+            return False
+        if today < self.effective_from:
+            return False
+        if self.effective_until and today > self.effective_until:
+            return False
+        return True
+
+    @classmethod
+    def is_exempt(cls, emp):
+        """Check if an employee is exempt from Deputy approval (any active exemption)."""
+        from datetime import date
+        today = date.today()
+        base = cls.objects.filter(is_active=True, effective_from__lte=today).filter(
+            models.Q(effective_until__isnull=True) | models.Q(effective_until__gte=today)
+        )
+        # Employee-level
+        if base.filter(scope=cls.SCOPE_EMPLOYEE, employee=emp).exists():
+            return True
+        # Role-level
+        if base.filter(scope=cls.SCOPE_ROLE, role_value=emp.role).exists():
+            return True
+        # Department-level
+        if emp.department and base.filter(scope=cls.SCOPE_DEPARTMENT, department=emp.department).exists():
+            return True
+        return False

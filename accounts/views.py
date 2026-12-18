@@ -264,13 +264,11 @@ def employee_create(request):
                     welcome_intro = f"Welcome to AEF HRM, {employee.get_full_name()}! Your account has been created and activated."
                 site_base = getattr(settings, 'SITE_URL', '').rstrip('/')
                 login_url = f"{site_base}/accounts/login/" if site_base else "/accounts/login/"
-                _plain_password = form.cleaned_data['password']
                 credentials_msg = (
                     f"\n\nYour login credentials:\n"
                     f"Username: {employee.user.username}\n"
-                    f"Password: {_plain_password}\n"
                     f"Login at: {login_url}\n\n"
-                    f"Please change your password after your first login."
+                    "Use password reset with your work email or contact HR for access."
                 )
                 notify(
                     employee.user,
@@ -345,9 +343,7 @@ def employee_edit(request, pk):
 def employee_delete(request, pk):
     employee = get_object_or_404(Employee, pk=pk)
     if request.method == 'POST':
-        name = employee.get_full_name()
-        employee.user.delete()  # cascades to employee record
-        messages.success(request, f"Employee {name} deleted successfully.")
+        messages.error(request, "Employee records are retained to preserve HR history. Use the account lock control to revoke login access.")
         return redirect('accounts:employee_list')
     return render(request, 'accounts/employee_confirm_delete.html', {'employee': employee})
 
@@ -523,7 +519,7 @@ def password_reset_view(request):
             email_input = request.POST.get('email', '').strip().lower()
             try:
                 user = User.objects.get(username=username)
-                if user.email.lower() != email_input:
+                if not email_input or user.email.lower() != email_input:
                     return render(request, 'accounts/password_reset_form.html', {
                         'step': '2',
                         'username': username,
@@ -531,7 +527,12 @@ def password_reset_view(request):
                         'error': 'The email you entered does not match the email on this account. Please try again.',
                     })
                 # Email confirmed — send the reset link via Django's built-in form
-                form = PasswordResetForm({'email': email_input})
+                class AccountPasswordResetForm(PasswordResetForm):
+                    def get_users(self, email):
+                        return (candidate for candidate in super().get_users(email)
+                                if candidate.pk == user.pk)
+
+                form = AccountPasswordResetForm({'email': email_input})
                 if form.is_valid():
                     form.save(
                         request=request,
@@ -818,7 +819,7 @@ def employee_import(request):
 
                     user = _User.objects.create_user(
                         username=username, first_name=first_name,
-                        last_name=last_name, email=email, password='Micei2021',
+                        last_name=last_name, email=email, password=_new_import_password(),
                     )
                     employee = Employee.objects.create(
                         user=user, employee_id=emp_id, department=dept, role=role,
@@ -898,7 +899,9 @@ EXCEL_COLUMNS = {
 
 VALID_ROLES = {v for v, _ in Employee.ROLE_CHOICES}
 VALID_CONTRACT_TYPES = {'CDI', 'CDD', 'INTERN', 'WACS'}
-DEFAULT_PASSWORD = 'Micei2021'
+def _new_import_password():
+    from secrets import token_urlsafe
+    return token_urlsafe(32)
 
 
 def _parse_cell(value, cell_type):
@@ -1109,7 +1112,7 @@ def employee_excel_upload(request):
 
                 user = _User(username=username, first_name=first_name,
                              last_name=last_name, email=email)
-                user.set_password(DEFAULT_PASSWORD)
+                user.set_password(_new_import_password())
                 user.save()
 
                 emp = Employee(
@@ -1156,8 +1159,8 @@ def employee_excel_upload(request):
                     message=(
                         f"Welcome to AEF HRM, {emp.get_full_name()}! Your account has been created. "
                         f"A {contract_type} contract starting {contract_start.strftime('%d %b %Y')} has been issued.\n\n"
-                        f"Username: {username}\nPassword: {DEFAULT_PASSWORD}\nLogin at: {_login_url}\n\n"
-                        f"Please change your password after first login."
+                        f"Username: {username}\nLogin page: {_login_url}\n\n"
+                        "Use password reset with your work email to set your password, or contact HR for help."
                     ),
                     notification_type='account_activated',
                     url='/contracts/my/',
@@ -1253,7 +1256,7 @@ def _excel_template_download():
 
 @hr_or_superuser_required
 def export_credentials(request):
-    """Download a CSV of all employee usernames (passwords cannot be recovered - shows default)."""
+    """Download the employee account directory without exporting password material."""
     import csv
     from django.http import HttpResponse
     from datetime import date as _date
@@ -1262,7 +1265,7 @@ def export_credentials(request):
     response['Content-Disposition'] = 'attachment; filename="staff_credentials_' + str(_date.today()) + '.csv"'
 
     writer = csv.writer(response)
-    writer.writerow(['Employee ID', 'Full Name', 'Username', 'Email', 'Role', 'Department', 'Default Password'])
+    writer.writerow(['Employee ID', 'Full Name', 'Username', 'Email', 'Role', 'Department'])
 
     for emp in Employee.objects.select_related('user', 'department').order_by('user__last_name', 'user__first_name'):
         writer.writerow([
@@ -1272,7 +1275,6 @@ def export_credentials(request):
             emp.user.email,
             emp.get_role_display(),
             emp.department.name if emp.department else '',
-            'Micei2021 (default - may have been changed by employee)',
         ])
     return response
 

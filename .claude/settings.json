@@ -58,10 +58,42 @@
       "Bash(git add recruitment/views.py \"recruitment/templates/recruitment/applicant_detail.html\")",
       "Bash(git add leaves/views.py leaves/templates/leaves/all_leaves.html)",
       "Bash(ping -n 3 31.97.114.107)",
-      "Bash(git add leaves/views.py leaves/templates/leaves/leave_records.html)"
+      "Bash(git add leaves/views.py leaves/templates/leaves/leave_records.html)",
+      "Bash(git add leaves/templates/leaves/request_form.html leaves/views.py)",
+      "Read(//notify/\\(/ {p=1; str=$0} p {str=str \"\"\"\"/n\"\"\"\" $0; if \\($0 ~ /\\)/**)",
+      "Bash(/c/Users/GROD/AppData/Local/Programs/Python/Python314/python.exe manage.py makemigrations notifications --name enhance_notification_system)",
+      "Bash(git add accounts/management/commands/clear_expired_acting_roles.py accounts/views.py medical_leave/views.py notifications/management/commands/clear_expired_acting_roles.py notifications/models.py notifications/templates/notifications/ notifications/urls.py notifications/utils.py notifications/views.py notifications/migrations/0006_enhance_notification_system.py templates/base.html)",
+      "Bash(git add notifications/views.py)",
+      "Bash(/c/Users/GROD/AppData/Local/Programs/Python/Python314/python.exe manage.py makemigrations backups)",
+      "Bash(git status -u)",
+      "Bash(git add backups/ leave_system/settings.py leave_system/urls.py requirements.txt templates/base.html)",
+      "Bash(git add templates/base.html backups/views.py)",
+      "Bash(sshpass -p 'Micei@2021@@' ssh -o StrictHostKeyChecking=no -o PreferredAuthentications=password -o PubkeyAuthentication=no root@31.97.114.107 'cd /var/www/hrm && venv/bin/python manage.py shell -c \"\":*)",
+      "Bash(/c/Users/GROD/AppData/Local/Programs/Python/Python314/python.exe -c \"import py_compile; py_compile.compile\\(''leaves/views.py'', doraise=True\\); py_compile.compile\\(''appraisals/views.py'', doraise=True\\); py_compile.compile\\(''notifications/context_processors.py'', doraise=True\\); print\\(''All OK''\\)\")",
+      "Bash(git add templates/base.html leaves/views.py appraisals/views.py notifications/context_processors.py)",
+      "Bash(grep -E \"^-.*\\\\.py$\")",
+      "Read(//c/Users/GROD/Desktop/leave_system/**)",
+      "Bash(xargs ls -la)",
+      "Bash(grep -r \"models.py\" /c/Users/GROD/Desktop/leave_system/*/models.py)",
+      "Bash(grep -oh \"render\\(request, ''[^'']*\\\\.html''\" /c/Users/GROD/Desktop/leave_system/leaves/views.py)",
+      "Bash(grep -oh \"render\\(request, ''[^'']*\\\\.html''\" /c/Users/GROD/Desktop/leave_system/accounts/views.py)",
+      "Bash(grep -rn \"on_delete=models.PROTECT\" /c/Users/GROD/Desktop/leave_system/*/models.py)",
+      "Bash(ls -la /c/Users/GROD/Desktop/leave_system/*/models.py)",
+      "Bash(grep -r \"from .* import.*models\" /c/Users/GROD/Desktop/leave_system/*/models.py)",
+      "Bash(grep -h \"from .forms import\\\\|from .forms import\\\\|from forms import\" /c/Users/GROD/Desktop/leave_system/*/views.py)",
+      "Bash(grep -rn \"ForeignKey\\(''.*''\" /c/Users/GROD/Desktop/leave_system/*/models.py)",
+      "Bash(grep -oh \"{% url ''[^'']*'' \" /c/Users/GROD/Desktop/leave_system/templates/base.html)",
+      "Bash(grep -rn \"\\\\.manager\" /c/Users/GROD/Desktop/leave_system/*/forms.py)",
+      "Bash(grep -n \"from django.db import models\" /c/Users/GROD/Desktop/leave_system/*/models.py)",
+      "Bash(grep -oh \"reverse\\(''[^'']*''\\)\" /c/Users/GROD/Desktop/leave_system/*/views.py)",
+      "Bash(grep \"\\\\.leave\\\\.\" /c/Users/GROD/Desktop/leave_system/*/views.py)",
+      "Bash(grep -r \"except.*Error:\" /c/Users/GROD/Desktop/leave_system/*/views.py)",
+      "Bash(grep -n \"ManyToManyField\" /c/Users/GROD/Desktop/leave_system/*/models.py)",
+      "Bash(/c/Users/GROD/AppData/Local/Programs/Python/Python314/python.exe manage.py makemigrations accounts leaves --name deputy_admin_director_role)"
     ],
     "additionalDirectories": [
-      "c:\\Users\\GROD\\Desktop"
+      "c:\\Users\\GROD\\Desktop",
+      "\\tmp"
     ]
   }
 }

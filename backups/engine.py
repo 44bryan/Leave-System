@@ -556,18 +556,21 @@ def execute_restore(restore_job):
                 manifest = json.load(f)
             for comp in manifest.get('components', []):
                 comp_path = os.path.join(work_dir, comp['filename'])
-                if os.path.exists(comp_path):
-                    actual = compute_checksum(comp_path)
-                    if actual != comp['sha256']:
-                        raise ValueError(f"Component {comp['filename']} checksum mismatch")
+                if not os.path.isfile(comp_path):
+                    raise ValueError("Backup component missing from archive")
+                if compute_checksum(comp_path) != comp['sha256']:
+                    raise ValueError("Backup component checksum mismatch")
 
         # Restore database
         scope = restore_job.scope
+        has_media = os.path.isfile(os.path.join(work_dir, 'media.tar.gz'))
+        if not has_media and (scope == 'media' or (scope == 'full' and job.media_files)):
+            raise ValueError("Missing required media archive")
         if scope in ('full', 'database'):
             _restore_database(work_dir)
 
         # Restore media
-        if scope in ('full', 'media'):
+        if scope in ('full', 'media') and has_media:
             _restore_media(work_dir)
 
         # Post-restore validation
@@ -576,6 +579,12 @@ def execute_restore(restore_job):
 
         validation = _post_restore_validation()
         restore_job.post_validation_json = validation
+        failed = [check['name'] for check in validation['checks']
+                  if not check['ok'] and (check['name'] != 'Media files'
+                                          or (scope != 'database' and has_media))]
+        if failed:
+            restore_job.save(update_fields=['post_validation_json'])
+            raise RuntimeError("Restore validation failed for " + ", ".join(failed))
 
         # Complete
         restore_job.status = 'completed'
@@ -644,9 +653,8 @@ def _restore_database(work_dir):
             pg_dump,
         ]
         result = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3600)
-        # pg_restore returns non-zero for warnings too, so check stderr
-        if result.returncode != 0 and 'ERROR' in result.stderr:
-            raise RuntimeError(f"pg_restore failed: {result.stderr[:1000]}")
+        if result.returncode != 0:
+            raise RuntimeError(f"pg_restore failed with exit code {result.returncode}")
 
     elif os.path.exists(sqlite_dump) and _is_sqlite():
         import sqlite3
@@ -659,13 +667,15 @@ def _restore_database(work_dir):
     elif os.path.exists(json_dump):
         from django.core.management import call_command
         call_command('loaddata', json_dump, verbosity=0)
+    else:
+        raise ValueError("No compatible database dump in backup")
 
 
 def _restore_media(work_dir):
     """Restore media files from the work directory."""
     media_archive = os.path.join(work_dir, 'media.tar.gz')
     if not os.path.exists(media_archive):
-        return
+        raise ValueError("No media archive in backup")
 
     media_root = str(settings.MEDIA_ROOT)
 

@@ -22,6 +22,7 @@ class Employee(models.Model):
         ('nurse_superintendent', 'Nurse Superintendent'),
         ('hr', 'HR Admin'),
         ('generalist', 'Generalist'),
+        ('deputy_admin_director', 'Deputy Administrative Director'),
         ('admin_director', 'Administration Director'),
         ('medical_director', 'Medical Director'),
         ('finance_director', 'Finance Director'),
@@ -39,7 +40,7 @@ class Employee(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='employee')
     employee_id = models.CharField(max_length=20, unique=True)
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='employee')
+    role = models.CharField(max_length=30, choices=ROLE_CHOICES, default='employee')
     staff_category = models.CharField(
         max_length=20, blank=True, default='',
         help_text='Staff category (any format, e.g. 5, 12B-J, A, III)'
@@ -109,7 +110,7 @@ class Employee(models.Model):
     marital_status = models.CharField(max_length=10, choices=MARITAL_CHOICES, default='single', blank=True)
 
     # Acting/Delegation — set automatically when this employee covers for someone on leave
-    acting_role = models.CharField(max_length=20, blank=True, default='',
+    acting_role = models.CharField(max_length=30, blank=True, default='',
                                    help_text='Temporary role held while covering for a colleague on leave')
     acting_for = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name='acting_delegates',
@@ -137,6 +138,9 @@ class Employee(models.Model):
 
     def is_nurse_superintendent(self):
         return self.role == 'nurse_superintendent' or self.acting_role == 'nurse_superintendent'
+
+    def is_deputy_admin_director(self):
+        return self.role == 'deputy_admin_director' or self.acting_role == 'deputy_admin_director'
 
     def is_director(self):
         """Admin Director and Finance Director share the same operational role."""

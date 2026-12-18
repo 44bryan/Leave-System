@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.db import models
 from django.db.models import Q, F
@@ -148,6 +149,21 @@ def is_hr_or_above(emp, is_super):
     if emp is None:
         return False
     return emp.is_hr() or emp.role == 'admin_director'
+
+
+def can_manage_record_documents(record, user, emp=None):
+    """Return whether a user may add evidence to this specific case."""
+    if user.is_superuser:
+        return True
+    if emp is None:
+        try:
+            emp = user.employee
+        except Employee.DoesNotExist:
+            return False
+    if emp.is_hr() or emp.role == 'admin_director' or emp.is_ceo():
+        return True
+    # Proposal-only roles may add evidence only to the case they submitted.
+    return is_proposal_only_role(emp) and record.is_proposal and record.issued_by_id == user.id
 
 
 # ── Views ───────────────────────────────────────────────────────────────────
@@ -572,7 +588,11 @@ def discipline_detail(request, pk):
         and record.director_proposed_sanction == 'no_further_action'
         and not record.recommended_sanction
     )
-    return render(request, 'discipline/detail.html', {'record': record, 'is_direct_issue': is_direct_issue})
+    return render(request, 'discipline/detail.html', {
+        'record': record,
+        'is_direct_issue': is_direct_issue,
+        'can_manage_documents': can_manage_record_documents(record, request.user, emp),
+    })
 
 
 @login_required
@@ -778,27 +798,35 @@ def direct_issue_discipline(request):
 
 
 @login_required
+@require_POST
 def discipline_upload_doc(request, pk):
     """Add more documents to an existing discipline record."""
     record = get_object_or_404(DisciplineRecord, pk=pk)
     emp = get_employee(request)
-    is_super = request.user.is_superuser
-    if not (is_super or (emp and (emp.is_hr() or emp.is_manager() or emp.is_unit_head() or
-            emp.role in ('admin_director', 'medical_director') or emp.is_ceo()))):
+    if not can_manage_record_documents(record, request.user, emp):
         messages.error(request, "Access denied.")
         return redirect('discipline:detail', pk=pk)
 
-    if request.method == 'POST':
-        files = request.FILES.getlist('documents')
-        if not files:
-            messages.error(request, "Please select at least one file.")
-        else:
-            _save_discipline_docs(record, files, request.user)
-            messages.success(request, f"{len(files)} document(s) attached successfully.")
+    files = request.FILES.getlist('documents')
+    if not files:
+        messages.error(request, "Please select at least one file.")
+    else:
+        from leave_system.file_utils import validate_upload
+        valid_files = []
+        for upload in files:
+            ok, error = validate_upload(upload)
+            if not ok:
+                messages.error(request, f"{upload.name}: {error}")
+            else:
+                valid_files.append(upload)
+        if valid_files:
+            _save_discipline_docs(record, valid_files, request.user)
+            messages.success(request, f"{len(valid_files)} document(s) attached successfully.")
     return redirect('discipline:detail', pk=pk)
 
 
 @login_required
+@require_POST
 def discipline_delete_doc(request, doc_pk):
     """Delete a single discipline document. HR/superuser only."""
     doc = get_object_or_404(DisciplineDocument, pk=doc_pk)

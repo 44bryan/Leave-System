@@ -1133,16 +1133,20 @@ def leave_tracker(request):
     if dept_filter:
         employees = employees.filter(department_id=dept_filter)
 
-    balances = []
-    for employee in employees:
-        balance, _ = LeaveBalance.objects.get_or_create(
-            employee=employee, year=year,
-            defaults={'total_entitlement': 18}
+    if not 1 <= year <= 9998:
+        year = date.today().year
+    rows = LeaveBalance.objects.filter(year=year, employee__in=employees).annotate(
+        tracker_used_days=Sum(
+            'employee__leave_requests__total_days',
+            filter=Q(employee__leave_requests__status='approved',
+                     employee__leave_requests__start_date__year=year,
+                     employee__leave_requests__leave_type__is_deductible=True),
+            default=0,
         )
-        balances.append({
-            'employee': employee,
-            'balance': balance,
-        })
+    )
+    by_employee = {row.employee_id: row for row in rows}
+    balances = [{'employee': employee, 'balance': by_employee.get(employee.pk)}
+                for employee in employees]
 
     departments = Department.objects.all()
 

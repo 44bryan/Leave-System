@@ -127,7 +127,7 @@
     <p class="small mb-2 text-muted">If you ever need to restore the system from a backup, follow these steps via SSH on the VPS:</p>
     <pre class="small mb-0" style="background:#1e293b;color:#e2e8f0;padding:12px;border-radius:8px;font-size:0.78rem;">
 # 1. Restore database (replace TIMESTAMP with the backup name)
-PGPASSWORD="HrmDb2024!" pg_restore -U hrmuser -h localhost -d hrmdb \
+PGPASSWORD="$HRM_DB_PASSWORD" pg_restore -U hrmuser -h localhost -d hrmdb \
   --clean --if-exists /root/backups/FOLDER/database_TIMESTAMP.dump
 
 # 2. Restore media files

@@ -6,12 +6,10 @@
  *   - Offline fallback: shows /offline/ if network is unavailable
  */
 
-const CACHE_NAME   = 'aef-hrm-v2';
+const CACHE_NAME   = 'aef-hrm-v3';
 const OFFLINE_URL  = '/offline/';
 
 const PRECACHE_ASSETS = [
-  '/',
-  '/dashboard/',
   '/offline/',
   '/static/manifest.json',
   '/static/icons/icon-192.png',
@@ -35,7 +33,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+        keys.filter(k => k.startsWith('aef-hrm-') && k !== CACHE_NAME).map(k => caches.delete(k))
       )
     )
   );
@@ -51,12 +49,12 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== location.origin) return;
 
   // Static assets → cache-first
-  if (url.pathname.startsWith('/static/') || url.pathname.startsWith('/media/')) {
+  if (url.pathname.startsWith('/static/')) {
     event.respondWith(
       caches.match(request).then(cached => {
         if (cached) return cached;
         return fetch(request).then(response => {
-          if (response.ok) {
+          if (response.ok && !response.redirected) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(request, clone));
           }
@@ -70,17 +68,7 @@ self.addEventListener('fetch', event => {
   // HTML pages → network-first, fall back to offline page
   if (request.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() =>
-          caches.match(request).then(cached => cached || caches.match(OFFLINE_URL))
-        )
+      fetch(request).catch(() => caches.match(OFFLINE_URL))
     );
     return;
   }
