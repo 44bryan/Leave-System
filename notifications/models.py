@@ -246,6 +246,85 @@ class NotificationPreference(models.Model):
         return f"Prefs: {self.user.username}"
 
 
+class WhatsAppConfig(models.Model):
+    """Singleton configuration for Meta WhatsApp Business Cloud API."""
+    phone_number_id = models.CharField(max_length=100, blank=True, default='',
+                                        help_text='Meta WhatsApp Phone Number ID')
+    waba_id = models.CharField(max_length=100, blank=True, default='',
+                                help_text='WhatsApp Business Account ID')
+    access_token = models.TextField(blank=True, default='',
+                                     help_text='Permanent access token from Meta Business')
+    app_secret = models.CharField(max_length=255, blank=True, default='',
+                                   help_text='App secret for webhook signature verification')
+    webhook_verify_token = models.CharField(max_length=255, blank=True, default='',
+                                             help_text='Custom token for webhook GET verification')
+    graph_api_version = models.CharField(max_length=10, default='v21.0',
+                                          help_text='Meta Graph API version (e.g. v21.0)')
+    is_active = models.BooleanField(default=False,
+                                     help_text='Enable WhatsApp message delivery')
+    default_country_code = models.CharField(max_length=5, default='+237',
+                                             help_text='Default country code for phone numbers')
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'WhatsApp Configuration'
+        verbose_name_plural = 'WhatsApp Configuration'
+
+    def __str__(self):
+        return f'WhatsApp Config ({"Active" if self.is_active else "Inactive"})'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1  # Singleton
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class WhatsAppLog(models.Model):
+    """Delivery log for WhatsApp messages sent via Meta Cloud API."""
+    STATUS_PENDING  = 'pending'
+    STATUS_SENT     = 'sent'
+    STATUS_DELIVERED = 'delivered'
+    STATUS_READ     = 'read'
+    STATUS_FAILED   = 'failed'
+    STATUS_CHOICES = [
+        (STATUS_PENDING,   'Pending'),
+        (STATUS_SENT,      'Sent'),
+        (STATUS_DELIVERED, 'Delivered'),
+        (STATUS_READ,      'Read'),
+        (STATUS_FAILED,    'Failed'),
+    ]
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='whatsapp_logs')
+    phone_number = models.CharField(max_length=20)
+    template_name = models.CharField(max_length=100, blank=True, default='',
+                                      help_text='Meta message template name used')
+    message_body = models.TextField(blank=True, default='')
+    notification = models.ForeignKey(Notification, on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name='whatsapp_logs')
+    meta_message_id = models.CharField(max_length=100, blank=True, default='',
+                                        help_text='Message ID returned by Meta API')
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    error_message = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['recipient', '-created_at']),
+            models.Index(fields=['meta_message_id']),
+            models.Index(fields=['status']),
+        ]
+
+    def __str__(self):
+        return f'WA to {self.phone_number} ({self.status})'
+
+
 class EscalationRule(models.Model):
     """Configurable escalation rules for pending actions."""
     MODULE_CHOICES = Notification.MODULE_CHOICES

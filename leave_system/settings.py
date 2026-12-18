@@ -217,13 +217,10 @@ SITE_URL = config('SITE_URL', default='https://hr.micei.org')
 # Get a free API key at https://aistudio.google.com/app/apikey
 GEMINI_API_KEY = config('GEMINI_API_KEY', default='')
 
-# ── WhatsApp / Twilio Configuration ─────────────────────────────────────────
-# Set WHATSAPP_NOTIFICATIONS_ENABLED=True and configure Twilio env vars.
-# TWILIO_WHATSAPP_FROM: your Twilio WhatsApp sender (e.g. whatsapp:+14155238886)
+# ── WhatsApp / Meta Business Cloud API ──────────────────────────────────────
+# WhatsApp credentials are managed in-app via Notifications > WhatsApp Config.
+# This setting controls the global on/off switch (can also be toggled in admin UI).
 WHATSAPP_NOTIFICATIONS_ENABLED = config('WHATSAPP_NOTIFICATIONS_ENABLED', default=False, cast=bool)
-TWILIO_ACCOUNT_SID   = config('TWILIO_ACCOUNT_SID',   default='')
-TWILIO_AUTH_TOKEN    = config('TWILIO_AUTH_TOKEN',     default='')
-TWILIO_WHATSAPP_FROM = config('TWILIO_WHATSAPP_FROM',  default='whatsapp:+14155238886')
 
 # ── Authentication ───────────────────────────────────────────────────────────
 AUTHENTICATION_BACKENDS = [

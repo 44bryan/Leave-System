@@ -6,6 +6,7 @@ from django.db.models import Q, Count
 from django.utils import timezone
 from .models import (
     Notification, Announcement, AnnouncementAck, NotificationPreference,
+    WhatsAppConfig, WhatsAppLog,
 )
 
 
@@ -711,3 +712,97 @@ def test_email(request):
             lines.append(f"FAILED: {e}")
 
     return HttpResponse("<pre style='font-family:monospace;padding:24px'>" + "\n".join(lines) + "</pre>")
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp Configuration (superuser only)
+# ---------------------------------------------------------------------------
+
+@login_required
+def whatsapp_config(request):
+    """Configure Meta WhatsApp Business Cloud API credentials."""
+    if not request.user.is_superuser:
+        messages.error(request, "Access denied. Superuser only.")
+        return redirect('dashboard:home')
+
+    config = WhatsAppConfig.load()
+    logs = WhatsAppLog.objects.all()[:100]
+
+    # Stats
+    from django.db.models import Count
+    total_sent = WhatsAppLog.objects.exclude(status=WhatsAppLog.STATUS_FAILED).count()
+    total_failed = WhatsAppLog.objects.filter(status=WhatsAppLog.STATUS_FAILED).count()
+    total_today = WhatsAppLog.objects.filter(
+        created_at__date=timezone.now().date()
+    ).count()
+
+    if request.method == 'POST':
+        action = request.POST.get('action', 'save')
+
+        if action == 'save':
+            config.phone_number_id = request.POST.get('phone_number_id', '').strip()
+            config.waba_id = request.POST.get('waba_id', '').strip()
+            config.app_secret = request.POST.get('app_secret', '').strip()
+            config.webhook_verify_token = request.POST.get('webhook_verify_token', '').strip()
+            config.graph_api_version = request.POST.get('graph_api_version', 'v21.0').strip()
+            config.is_active = request.POST.get('is_active') == '1'
+            config.default_country_code = request.POST.get('default_country_code', '+237').strip()
+            config.updated_by = request.user
+
+            # Only update access token if a new one was provided (don't overwrite with blank)
+            new_token = request.POST.get('access_token', '').strip()
+            if new_token:
+                config.access_token = new_token
+
+            config.save()
+            messages.success(request, "WhatsApp configuration saved.")
+            return redirect('notifications:whatsapp_config')
+
+        elif action == 'test':
+            # Send a test message to the current user
+            try:
+                phone = request.user.employee.phone.strip()
+            except Exception:
+                phone = ''
+            if not phone:
+                messages.error(request, "Your employee profile has no phone number.")
+            elif not config.is_active or not config.phone_number_id or not config.access_token:
+                messages.error(request, "WhatsApp is not configured or not active.")
+            else:
+                from .utils import _send_whatsapp
+                _send_whatsapp(
+                    request.user,
+                    'WhatsApp Test',
+                    'This is a test message from AEF HRM. If you received this, WhatsApp integration is working correctly.',
+                    url='/notifications/whatsapp/',
+                )
+                messages.success(request, f"Test message sent to {phone}. Check the delivery log below.")
+                return redirect('notifications:whatsapp_config')
+
+    return render(request, 'notifications/whatsapp_config.html', {
+        'config': config,
+        'logs': logs,
+        'total_sent': total_sent,
+        'total_failed': total_failed,
+        'total_today': total_today,
+    })
+
+
+@login_required
+def whatsapp_log(request):
+    """View WhatsApp delivery logs (superuser/HR only)."""
+    emp = getattr(request.user, 'employee', None)
+    if not request.user.is_superuser and (not emp or not emp.is_hr()):
+        messages.error(request, "Access denied.")
+        return redirect('dashboard:home')
+
+    status_filter = request.GET.get('status', '')
+    qs = WhatsAppLog.objects.select_related('recipient').all()
+    if status_filter:
+        qs = qs.filter(status=status_filter)
+
+    return render(request, 'notifications/whatsapp_log.html', {
+        'logs': qs[:500],
+        'status_filter': status_filter,
+        'status_choices': WhatsAppLog.STATUS_CHOICES,
+    })

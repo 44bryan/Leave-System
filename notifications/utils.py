@@ -301,18 +301,15 @@ def _send_email(user, title, message, notification_type='system', url=''):
 
 
 def _send_whatsapp(user, title, message, url=''):
-    """Send a WhatsApp message via Twilio REST API if WHATSAPP_NOTIFICATIONS_ENABLED=True."""
+    """Send a WhatsApp message via Meta WhatsApp Business Cloud API."""
     try:
-        from django.conf import settings
-        if not getattr(settings, 'WHATSAPP_NOTIFICATIONS_ENABLED', False):
+        from .models import WhatsAppConfig, WhatsAppLog
+
+        config = WhatsAppConfig.load()
+        if not config.is_active:
             return
-
-        account_sid = getattr(settings, 'TWILIO_ACCOUNT_SID', '')
-        auth_token  = getattr(settings, 'TWILIO_AUTH_TOKEN', '')
-        from_number = getattr(settings, 'TWILIO_WHATSAPP_FROM', '')
-
-        if not (account_sid and auth_token and from_number):
-            logger.warning('WhatsApp skipped: Twilio credentials not configured.')
+        if not config.phone_number_id or not config.access_token:
+            logger.warning('WhatsApp skipped: Meta Cloud API credentials not configured.')
             return
 
         try:
@@ -324,38 +321,98 @@ def _send_whatsapp(user, title, message, url=''):
             logger.debug('WhatsApp skipped: user "%s" has no phone number.', user.username)
             return
 
-        if not phone.startswith('+'):
-            phone = '+' + phone
+        # Normalize to E.164 format
+        phone = _normalize_phone(phone, config.default_country_code)
+        if not phone:
+            logger.warning('WhatsApp skipped: invalid phone for user "%s".', user.username)
+            return
 
+        from django.conf import settings
         site_base = getattr(settings, 'SITE_URL', '').rstrip('/')
-        app_url   = (site_base + url) if (url and url.startswith('/')) else url
+        app_url = (site_base + url) if (url and url.startswith('/')) else url
 
         first_name = user.first_name or user.username
         body = (
-            f"*AEF HRM -- {title}*\n\n"
+            f"*AEF HRM — {title}*\n\n"
             f"Dear {first_name},\n\n"
             f"{message}"
             + (f"\n\n{app_url}" if app_url else "")
-            + "\n\n_Africa Eye Foundation -- Automated notification_"
+            + "\n\n_Africa Eye Foundation — Automated notification_"
         )
 
-        import requests as req
-        resp = req.post(
-            f'https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages.json',
-            auth=(account_sid, auth_token),
-            data={
-                'From': from_number,
-                'To':   f'whatsapp:{phone}',
-                'Body': body,
-            },
-            timeout=10,
+        # Create log entry
+        log_entry = WhatsAppLog.objects.create(
+            recipient=user,
+            phone_number=phone,
+            message_body=body[:2000],
+            status=WhatsAppLog.STATUS_PENDING,
         )
+
+        # Send via Meta Cloud API
+        import requests as req
+        api_url = (
+            f'https://graph.facebook.com/{config.graph_api_version}'
+            f'/{config.phone_number_id}/messages'
+        )
+        headers = {
+            'Authorization': f'Bearer {config.access_token}',
+            'Content-Type': 'application/json',
+        }
+        payload = {
+            'messaging_product': 'whatsapp',
+            'recipient_type': 'individual',
+            'to': phone.lstrip('+'),
+            'type': 'text',
+            'text': {'preview_url': True, 'body': body},
+        }
+
+        resp = req.post(api_url, json=payload, headers=headers, timeout=15)
+
         if resp.status_code in (200, 201):
-            logger.info('WhatsApp sent to %s: "%s"', phone, title)
+            data = resp.json()
+            meta_msg_id = ''
+            if 'messages' in data and data['messages']:
+                meta_msg_id = data['messages'][0].get('id', '')
+            log_entry.status = WhatsAppLog.STATUS_SENT
+            log_entry.meta_message_id = meta_msg_id
+            log_entry.save(update_fields=['status', 'meta_message_id', 'updated_at'])
+            logger.info('WhatsApp sent to %s: "%s" (msg_id=%s)', phone, title, meta_msg_id)
         else:
+            error_text = resp.text[:500]
+            log_entry.status = WhatsAppLog.STATUS_FAILED
+            log_entry.error_message = f'HTTP {resp.status_code}: {error_text}'
+            log_entry.save(update_fields=['status', 'error_message', 'updated_at'])
             logger.error('WhatsApp failed for %s ("%s"): %s %s',
-                         phone, title, resp.status_code, resp.text[:200])
+                         phone, title, resp.status_code, error_text)
 
     except Exception as e:
         logger.error('Unexpected error in _send_whatsapp for user %s: %s',
                      getattr(user, 'username', '?'), e)
+        try:
+            from .models import WhatsAppLog
+            WhatsAppLog.objects.create(
+                recipient=user,
+                phone_number=phone if 'phone' in dir() else '?',
+                message_body=str(title)[:200],
+                status=WhatsAppLog.STATUS_FAILED,
+                error_message=str(e)[:500],
+            )
+        except Exception:
+            pass
+
+
+def _normalize_phone(phone, default_country_code='+237'):
+    """Normalize a phone number to E.164 format for Cameroon (+237)."""
+    import re
+    phone = re.sub(r'[\s\-\(\)]', '', phone)
+    if not phone:
+        return ''
+    if phone.startswith('+'):
+        return phone
+    if phone.startswith('00'):
+        return '+' + phone[2:]
+    # Cameroon numbers: 6xxxxxxxx or 2xxxxxxxx (9 digits)
+    phone = phone.lstrip('0')
+    if len(phone) >= 9 and not phone.startswith(default_country_code.lstrip('+')):
+        return default_country_code + phone
+    return '+' + phone

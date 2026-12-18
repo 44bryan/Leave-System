@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "WhatsApp Configuration" %} — AEF HRM{% endblock %}
+{% block page_title %}{% trans "WhatsApp Business Cloud API" %}{% endblock %}
+{% block page_subtitle %}{% trans "Configure Meta WhatsApp Business integration for notifications" %}{% endblock %}
+{% block nav_notifications %}active{% endblock %}
+
+{% block content %}
+{% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} alert-dismissible fade show mb-3" role="alert">
+        {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card animate-in text-center p-3">
+            <div style="font-size:1.6rem;font-weight:700;color:#059669;">{{ total_sent }}</div>
+            <div class="t-secondary" style="font-size:0.78rem;">{% trans "Messages Sent" %}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card animate-in text-center p-3">
+            <div style="font-size:1.6rem;font-weight:700;color:#dc2626;">{{ total_failed }}</div>
+            <div class="t-secondary" style="font-size:0.78rem;">{% trans "Failed" %}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card animate-in text-center p-3">
+            <div style="font-size:1.6rem;font-weight:700;color:#0A4D68;">{{ total_today }}</div>
+            <div class="t-secondary" style="font-size:0.78rem;">{% trans "Today" %}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card animate-in text-center p-3">
+            <div style="font-size:1.6rem;font-weight:700;">
+                {% if config.is_active %}
+                <span class="badge bg-success">{% trans "Active" %}</span>
+                {% else %}
+                <span class="badge bg-secondary">{% trans "Inactive" %}</span>
+                {% endif %}
+            </div>
+            <div class="t-secondary" style="font-size:0.78rem;">{% trans "Status" %}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Configuration Form -->
+    <div class="col-lg-7">
+        <div class="card animate-in">
+            <div class="card-header">
+                <i class="bi bi-whatsapp me-2" style="color:#25D366;"></i>{% trans "Meta WhatsApp Business API Configuration" %}
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save">
+
+                    <div class="form-check form-switch mb-4">
+                        <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1" {% if config.is_active %}checked{% endif %}>
+                        <label class="form-check-label fw-600" for="is_active">
+                            {% trans "Enable WhatsApp Notifications" %}
+                        </label>
+                        <div class="form-text">{% trans "When enabled, notifications will be sent via WhatsApp in addition to email and in-app." %}</div>
+                    </div>
+
+                    <hr class="my-3">
+
+                    <div class="mb-3">
+                        <label class="form-label fw-600">{% trans "Phone Number ID" %} <span class="text-danger">*</span></label>
+                        <input type="text" name="phone_number_id" class="form-control" value="{{ config.phone_number_id }}"
+                               placeholder="e.g. 123456789012345">
+                        <div class="form-text">{% trans "From Meta Business Suite > WhatsApp > API Setup" %}</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-600">{% trans "WhatsApp Business Account ID" %}</label>
+                        <input type="text" name="waba_id" class="form-control" value="{{ config.waba_id }}"
+                               placeholder="e.g. 987654321098765">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-600">{% trans "Permanent Access Token" %} <span class="text-danger">*</span></label>
+                        <input type="password" name="access_token" class="form-control"
+                               placeholder="{% if config.access_token %}(token saved — enter new to replace){% else %}Paste your access token{% endif %}">
+                        <div class="form-text">{% trans "Generate a permanent token from Meta Business Settings > System Users." %}</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-600">{% trans "App Secret" %}</label>
+                        <input type="password" name="app_secret" class="form-control"
+                               placeholder="{% if config.app_secret %}(saved){% else %}For webhook signature verification{% endif %}"
+                               value="{{ config.app_secret }}">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-600">{% trans "Webhook Verify Token" %}</label>
+                        <input type="text" name="webhook_verify_token" class="form-control" value="{{ config.webhook_verify_token }}"
+                               placeholder="Custom verify token for Meta webhook">
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-600">{% trans "Graph API Version" %}</label>
+                            <input type="text" name="graph_api_version" class="form-control" value="{{ config.graph_api_version }}"
+                                   placeholder="v21.0">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-600">{% trans "Default Country Code" %}</label>
+                            <input type="text" name="default_country_code" class="form-control" value="{{ config.default_country_code }}"
+                                   placeholder="+237">
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg me-1"></i>{% trans "Save Configuration" %}
+                        </button>
+                    </div>
+                </form>
+
+                <hr class="my-4">
+
+                <!-- Test Message -->
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="test">
+                    <button type="submit" class="btn btn-outline-success" {% if not config.is_active %}disabled{% endif %}>
+                        <i class="bi bi-send me-1"></i>{% trans "Send Test Message to My Number" %}
+                    </button>
+                    {% if not config.is_active %}
+                    <span class="text-muted small ms-2">{% trans "Enable WhatsApp first" %}</span>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Setup Guide -->
+    <div class="col-lg-5">
+        <div class="card animate-in delay-1">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>{% trans "Setup Guide" %}
+            </div>
+            <div class="card-body p-4" style="font-size:0.85rem;line-height:1.8;">
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">Go to <strong>Meta Business Suite</strong> &rarr; <strong>WhatsApp</strong> &rarr; <strong>API Setup</strong></li>
+                    <li class="mb-2">Copy your <strong>Phone Number ID</strong> and paste it here</li>
+                    <li class="mb-2">In <strong>Business Settings</strong> &rarr; <strong>System Users</strong>, create a system user and generate a <strong>permanent access token</strong> with <code>whatsapp_business_messaging</code> permission</li>
+                    <li class="mb-2">Paste the access token here</li>
+                    <li class="mb-2">Enable the toggle and save</li>
+                    <li class="mb-2">Use <strong>Send Test Message</strong> to verify delivery</li>
+                    <li class="mb-2">For webhook delivery status updates, configure your Meta webhook URL to: <code>{{ request.scheme }}://{{ request.get_host }}/notifications/whatsapp/webhook/</code></li>
+                </ol>
+
+                <hr>
+                <div class="text-muted small">
+                    <i class="bi bi-shield-check me-1"></i>
+                    {% trans "Access tokens are stored encrypted in the database and never displayed after saving." %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Delivery Log -->
+        <div class="card animate-in delay-2 mt-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history me-2"></i>{% trans "Recent Deliveries" %}</span>
+                <a href="{% url 'notifications:whatsapp_log' %}" class="btn btn-sm btn-outline-secondary">{% trans "View All" %}</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0" style="font-size:0.82rem;">
+                    <thead>
+                        <tr>
+                            <th>{% trans "To" %}</th>
+                            <th>{% trans "Status" %}</th>
+                            <th>{% trans "Time" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs|slice:":10" %}
+                        <tr>
+                            <td>{{ log.phone_number }}</td>
+                            <td>
+                                {% if log.status == 'sent' or log.status == 'delivered' or log.status == 'read' %}
+                                <span class="badge bg-success">{{ log.get_status_display }}</span>
+                                {% elif log.status == 'failed' %}
+                                <span class="badge bg-danger" title="{{ log.error_message }}">{{ log.get_status_display }}</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">{{ log.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">{{ log.created_at|date:"M d, H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted py-3">{% trans "No messages sent yet" %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

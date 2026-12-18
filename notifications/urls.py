@@ -28,6 +28,10 @@ urlpatterns = [
     # Admin
     path('admin-dashboard/',        views.admin_dashboard,       name='admin_dashboard'),
 
+    # WhatsApp
+    path('whatsapp/',               views.whatsapp_config,       name='whatsapp_config'),
+    path('whatsapp/log/',           views.whatsapp_log,          name='whatsapp_log'),
+
     # Test
     path('test-email/',             views.test_email,            name='test_email'),
 ]
