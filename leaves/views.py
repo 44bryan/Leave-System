@@ -125,6 +125,18 @@ def _mark_advance_if_needed(leave):
         leave.is_advance = True
 
 
+def _check_self_approval(request, leave, redirect_url='dashboard:home'):
+    """Prevent an employee from approving their own leave request."""
+    try:
+        emp = request.user.employee
+    except Exception:
+        return None
+    if leave.employee == emp and not request.user.is_superuser:
+        messages.error(request, "You cannot approve your own leave request.")
+        return redirect(redirect_url)
+    return None
+
+
 def _notify_backup_selected(leave):
     """Notify backup employee they have been selected — sent immediately at submission."""
     if not leave.backup_employee:
@@ -577,6 +589,10 @@ def unit_head_action(request, pk):
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
+    self_block = _check_self_approval(request, leave, 'leaves:unit_head_approvals')
+    if self_block:
+        return self_block
+
     is_uh_backup = leave.employee.unit_head and _is_backup_for(employee, leave.employee.unit_head)
     if leave.employee.unit_head != employee and not request.user.is_superuser and not is_uh_backup:
         messages.error(request, "You are not the Unit Head for this employee.")
@@ -722,6 +738,10 @@ def manager_action(request, pk):
         return redirect('dashboard:home')
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
+
+    self_block = _check_self_approval(request, leave, 'leaves:manager_approvals')
+    if self_block:
+        return self_block
 
     # Check supervisor authority — allow backup if supervisor is on approved leave
     is_mgr_backup = leave.employee.supervisor and _is_backup_for(employee, leave.employee.supervisor)
@@ -879,6 +899,10 @@ def nurse_supt_action(request, pk):
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
+    self_block = _check_self_approval(request, leave, 'leaves:nurse_supt_approvals')
+    if self_block:
+        return self_block
+
     is_manager_ns_first = leave.employee.is_manager() and leave.employee.requires_nurse_supt
     valid_ns_status = (
         (is_manager_ns_first and leave.status == LeaveRequest.STATUS_PENDING) or
@@ -1001,6 +1025,10 @@ def hr_action(request, pk):
         return redirect('dashboard:home')
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
+
+    self_block = _check_self_approval(request, leave, 'leaves:hr_approvals')
+    if self_block:
+        return self_block
 
     valid_for_hr = [LeaveRequest.STATUS_MANAGER_APPROVED, LeaveRequest.STATUS_NURSE_SUPT_APPROVED]
     if leave.employee.requires_nurse_supt and leave.employee.nurse_superintendent_id:
@@ -1197,6 +1225,10 @@ def deputy_action(request, pk):
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
+    self_block = _check_self_approval(request, leave, 'leaves:deputy_approvals')
+    if self_block:
+        return self_block
+
     if leave.status != LeaveRequest.STATUS_HR_APPROVED:
         messages.warning(
             request,
@@ -1357,6 +1389,10 @@ def director_action(request, pk):
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
+    self_block = _check_self_approval(request, leave, 'leaves:director_approvals')
+    if self_block:
+        return self_block
+
     if leave.status not in (LeaveRequest.STATUS_HR_APPROVED, LeaveRequest.STATUS_DEPUTY_APPROVED):
         messages.warning(
             request,
@@ -1486,6 +1522,10 @@ def ceo_action(request, pk):
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
+    self_block = _check_self_approval(request, leave, 'leaves:ceo_approvals')
+    if self_block:
+        return self_block
+
     applicant = leave.employee
     is_ceo_case = applicant.role in ('admin_director', 'medical_director') or applicant.reports_to_ceo
     if leave.status != LeaveRequest.STATUS_HR_APPROVED or not is_ceo_case:
@@ -1581,14 +1621,17 @@ def leave_detail(request, pk):
     employee = get_employee(request)
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
-    # Only owner, their manager, HR, Director, CEO, or Superuser can view
+    # Owner, their chain of approvers, backup employee, HR, Director, CEO, Deputy, or Superuser
     can_view = (
         leave.employee == employee or
         request.user.is_superuser or
         (employee and employee.is_hr()) or
         (employee and employee.is_director()) or
         (employee and employee.is_ceo()) or
-        (employee and employee.is_manager() and leave.employee.supervisor == employee)
+        (employee and employee.is_deputy_admin_director()) or
+        (employee and employee.is_manager() and leave.employee.supervisor == employee) or
+        (employee and leave.employee.unit_head == employee) or
+        (employee and leave.backup_employee == employee)
     )
     if not can_view:
         messages.error(request, "Access denied.")
