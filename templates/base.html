@@ -1329,9 +1329,9 @@
         </ul>
     </div>
 
-    {% if user.employee.is_unit_head %}
+    {% if user.is_superuser or user.employee.is_unit_head %}
     <div class="sidebar-section">
-        <div class="sidebar-section-label">{% trans "Approvals" %}</div>
+        <div class="sidebar-section-label">{% trans "Unit Head" %}</div>
         <ul class="list-unstyled mb-0">
             <li class="nav-item-sidebar">
                 <a href="{% url 'leaves:unit_head_approvals' %}" class="nav-link-sidebar {% block nav_unit_head %}{% endblock %}">
@@ -1358,7 +1358,7 @@
         </ul>
     </div>
     {% endif %}
-    {% if user.employee.can_issue_sick_leave %}
+    {% if user.is_superuser or user.employee.can_issue_sick_leave %}
     <div class="sidebar-section">
         <div class="sidebar-section-label">{% trans "Medical" %}</div>
         <ul class="list-unstyled mb-0">
@@ -1376,11 +1376,11 @@
     </div>
     {% endif %}
 
-    {% if user.employee.is_manager or user.employee.is_director %}
+    {% if user.is_superuser or user.employee.is_manager or user.employee.is_director %}
     <div class="sidebar-section">
-        <div class="sidebar-section-label">{% trans "Approvals" %}</div>
+        <div class="sidebar-section-label">{% trans "Manager / Director" %}</div>
         <ul class="list-unstyled mb-0">
-            {% if user.employee.is_manager %}
+            {% if user.is_superuser or user.employee.is_manager %}
             <li class="nav-item-sidebar">
                 <a href="{% url 'leaves:manager_approvals' %}" class="nav-link-sidebar {% block nav_manager %}{% endblock %}">
                     <i class="bi bi-people-fill"></i> {% trans "Manager Queue" %}
@@ -1424,7 +1424,7 @@
     </div>
     {% endif %}
 
-    {% if user.employee.is_nurse_superintendent %}
+    {% if user.is_superuser or user.employee.is_nurse_superintendent %}
     <div class="sidebar-section">
         <div class="sidebar-section-label">{% trans "Nursing" %}</div>
         <ul class="list-unstyled mb-0">
@@ -1458,7 +1458,7 @@
     </div>
     {% endif %}
 
-    {% if user.employee.is_hr %}
+    {% if user.is_superuser or user.employee.is_hr %}
     <div class="sidebar-section">
         <div class="sidebar-section-label">{% trans "HR Admin" %}</div>
         <ul class="list-unstyled mb-0">
@@ -1600,9 +1600,9 @@
     </div>
     {% endif %}
 
-    {% if user.employee.is_director %}
+    {% if user.is_superuser or user.employee.is_director %}
     <div class="sidebar-section">
-        <div class="sidebar-section-label">{% if user.employee.is_finance_director %}{% trans "Finance Director" %}{% else %}{% trans "Director" %}{% endif %}</div>
+        <div class="sidebar-section-label">{% trans "Director" %}</div>
         <ul class="list-unstyled mb-0">
             <li class="nav-item-sidebar">
                 <a href="{% url 'leaves:director_approvals' %}" class="nav-link-sidebar {% block nav_director %}{% endblock %}">
@@ -1650,7 +1650,7 @@
     </div>
     {% endif %}
 
-    {% if user.employee.is_ceo %}
+    {% if user.is_superuser or user.employee.is_ceo %}
     <div class="sidebar-section">
         <div class="sidebar-section-label">{% trans "CEO — Overview" %}</div>
         <ul class="list-unstyled mb-0">
@@ -1815,7 +1815,7 @@
                     <i class="bi bi-people"></i> {% trans "Employees" %}
                 </a>
             </li>
-            {% if user.employee.is_hr %}
+            {% if user.is_superuser or user.employee.is_hr %}
             <li class="nav-item-sidebar">
                 <a href="{% url 'accounts:employee_create' %}" class="nav-link-sidebar">
                     <i class="bi bi-person-plus-fill"></i> {% trans "Add Employee" %}

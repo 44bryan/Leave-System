@@ -1,4 +1,7 @@
 import json
+from functools import wraps
+from django.db import transaction
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -11,6 +14,24 @@ from .forms import LeaveRequestForm, ApprovalForm
 from .seniority import seniority_entitlement
 from accounts.models import Employee
 from notifications.utils import notify
+
+
+def _serialize_leave_write(view):
+    """Re-read workflow state after acquiring locks on databases with row locking."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if request.method != 'POST':
+            return view(request, *args, **kwargs)
+        with transaction.atomic():
+            if view.__name__ in ('submit_leave', 'leave_edit'):
+                get_object_or_404(Employee.objects.select_for_update(), user=request.user)
+            if 'pk' in kwargs:
+                leave = get_object_or_404(LeaveRequest.objects.select_for_update(), pk=kwargs['pk'])
+                if view.__name__.endswith('_action') and leave.employee.user_id == request.user.pk:
+                    messages.error(request, "You cannot review your own leave request.")
+                    return redirect('leaves:my_requests')
+            return view(request, *args, **kwargs)
+    return wrapped
 
 
 def _notify_leave_hierarchy(leave, actor_name, approved, extra_msg=''):
@@ -178,6 +199,7 @@ def _is_backup_for(user_employee, supervisor):
 
 
 @login_required
+@_serialize_leave_write
 def submit_leave(request):
     employee = get_employee(request)
     if not employee:
@@ -256,8 +278,9 @@ def submit_leave(request):
             messages.error(request, "Please select a back-up employee to cover you during your leave.")
             return render(request, 'leaves/request_form.html', _ctx(form))
         try:
-            leave.backup_employee = Employee.objects.get(pk=backup_id)
-        except Employee.DoesNotExist:
+            leave.backup_employee = Employee.objects.exclude(pk=employee.pk).get(
+                pk=backup_id, is_active=True, user__is_active=True)
+        except (Employee.DoesNotExist, ValueError, OverflowError):
             messages.error(request, "Selected back-up employee not found.")
             return render(request, 'leaves/request_form.html', _ctx(form))
 
@@ -282,7 +305,7 @@ def submit_leave(request):
         if True:
             overlapping = LeaveRequest.objects.filter(
                 employee=employee,
-                status__in=['pending', 'unit_head_approved', 'manager_approved', 'hr_approved', 'approved'],
+                status__in=LeaveRequest.ACTIVE_STATUSES,
                 start_date__lte=leave.end_date,
                 end_date__gte=leave.start_date,
             )
@@ -487,6 +510,8 @@ def my_requests(request):
 
 
 @login_required
+@require_POST
+@_serialize_leave_write
 def cancel_request(request, pk):
     employee = get_employee(request)
     leave = get_object_or_404(LeaveRequest, pk=pk, employee=employee)
@@ -518,7 +543,7 @@ def cancel_request(request, pk):
 @login_required
 def unit_head_approvals(request):
     employee = get_employee(request)
-    if not employee or not employee.is_unit_head():
+    if not request.user.is_superuser and (not employee or not employee.is_unit_head()):
         messages.error(request, "Access denied. Unit Head role required.")
         return redirect('dashboard:home')
 
@@ -544,9 +569,10 @@ def unit_head_approvals(request):
 
 
 @login_required
+@_serialize_leave_write
 def unit_head_action(request, pk):
     employee = get_employee(request)
-    if not employee or not employee.is_unit_head():
+    if not request.user.is_superuser and (not employee or not employee.is_unit_head()):
         messages.error(request, "Access denied. Unit Head role required.")
         return redirect('dashboard:home')
 
@@ -655,7 +681,7 @@ def unit_head_action(request, pk):
 @login_required
 def manager_approvals(request):
     employee = get_employee(request)
-    if not employee or not (employee.is_manager() or employee.is_director()):
+    if not request.user.is_superuser and (not employee or not (employee.is_manager() or employee.is_director())):
         messages.error(request, "Access denied.")
         return redirect('dashboard:home')
 
@@ -689,9 +715,10 @@ def manager_approvals(request):
 
 
 @login_required
+@_serialize_leave_write
 def manager_action(request, pk):
     employee = get_employee(request)
-    if not employee or not (employee.is_manager() or employee.is_director()):
+    if not request.user.is_superuser and (not employee or not (employee.is_manager() or employee.is_director())):
         messages.error(request, "Access denied. Manager role required.")
         return redirect('dashboard:home')
 
@@ -706,6 +733,8 @@ def manager_action(request, pk):
     # Accept both 'pending' (no unit_head employees) and 'unit_head_approved' (has unit_head)
     # Also accept 'nurse_supt_approved' for the NS-first flow (ophthalmic line managers)
     valid_statuses = [LeaveRequest.STATUS_PENDING, LeaveRequest.STATUS_UNIT_HEAD_APPROVED]
+    if leave.employee.unit_head_id and not request.user.is_superuser:
+        valid_statuses.remove(LeaveRequest.STATUS_PENDING)
     if leave.employee.is_manager() and leave.employee.requires_nurse_supt:
         valid_statuses.append(LeaveRequest.STATUS_NURSE_SUPT_APPROVED)
     if leave.status not in valid_statuses:
@@ -823,7 +852,7 @@ def manager_action(request, pk):
 def nurse_supt_approvals(request):
     """Nurse Superintendent: list of leaves awaiting their approval."""
     employee = get_employee(request)
-    if not employee or not employee.is_nurse_superintendent():
+    if not request.user.is_superuser and (not employee or not employee.is_nurse_superintendent()):
         messages.error(request, "Access denied. Nurse Superintendent role required.")
         return redirect('dashboard:home')
 
@@ -841,10 +870,11 @@ def nurse_supt_approvals(request):
 
 
 @login_required
+@_serialize_leave_write
 def nurse_supt_action(request, pk):
     """Nurse Superintendent approves or rejects a leave request."""
     employee = get_employee(request)
-    if not employee or not employee.is_nurse_superintendent():
+    if not request.user.is_superuser and (not employee or not employee.is_nurse_superintendent()):
         messages.error(request, "Access denied. Nurse Superintendent role required.")
         return redirect('dashboard:home')
 
@@ -947,7 +977,7 @@ def nurse_supt_action(request, pk):
 @login_required
 def hr_approvals(request):
     employee = get_employee(request)
-    if not employee or not employee.is_hr():
+    if not request.user.is_superuser and (not employee or not employee.is_hr()):
         messages.error(request, "Access denied. HR Admin only.")
         return redirect('dashboard:home')
 
@@ -964,15 +994,18 @@ def hr_approvals(request):
 
 
 @login_required
+@_serialize_leave_write
 def hr_action(request, pk):
     employee = get_employee(request)
-    if not employee or not employee.is_hr():
+    if not request.user.is_superuser and (not employee or not employee.is_hr()):
         messages.error(request, "Access denied. HR Admin role required.")
         return redirect('dashboard:home')
 
     leave = get_object_or_404(LeaveRequest, pk=pk)
 
     valid_for_hr = [LeaveRequest.STATUS_MANAGER_APPROVED, LeaveRequest.STATUS_NURSE_SUPT_APPROVED]
+    if leave.employee.requires_nurse_supt and leave.employee.nurse_superintendent_id:
+        valid_for_hr.remove(LeaveRequest.STATUS_MANAGER_APPROVED)
     if leave.status not in valid_for_hr:
         messages.warning(
             request,
@@ -1099,7 +1132,7 @@ def hr_action(request, pk):
 @login_required
 def director_approvals(request):
     employee = get_employee(request)
-    if not employee or not employee.is_director():
+    if not request.user.is_superuser and (not employee or not employee.is_director()):
         messages.error(request, "Access denied. Administration Director only.")
         return redirect('dashboard:home')
 
@@ -1130,9 +1163,10 @@ def director_approvals(request):
 
 
 @login_required
+@_serialize_leave_write
 def director_action(request, pk):
     employee = get_employee(request)
-    if not employee or not employee.is_director():
+    if not request.user.is_superuser and (not employee or not employee.is_director()):
         messages.error(request, "Access denied.")
         return redirect('dashboard:home')
 
@@ -1240,7 +1274,7 @@ def director_action(request, pk):
 def ceo_approvals(request):
     """CEO sees and approves Admin Director leave requests."""
     employee = get_employee(request)
-    if not employee or not employee.is_ceo():
+    if not request.user.is_superuser and (not employee or not employee.is_ceo()):
         messages.error(request, "Access denied. CEO only.")
         return redirect('dashboard:home')
 
@@ -1257,10 +1291,11 @@ def ceo_approvals(request):
 
 
 @login_required
+@_serialize_leave_write
 def ceo_action(request, pk):
     """CEO approves or rejects Admin Director leave."""
     employee = get_employee(request)
-    if not employee or not employee.is_ceo():
+    if not request.user.is_superuser and (not employee or not employee.is_ceo()):
         messages.error(request, "Access denied. CEO only.")
         return redirect('dashboard:home')
 
@@ -1378,6 +1413,7 @@ def leave_detail(request, pk):
 
 
 @login_required
+@_serialize_leave_write
 def leave_edit(request, pk):
     """Employee edits their own leave request — only while status is still pending."""
     employee = get_employee(request)
@@ -1418,9 +1454,11 @@ def leave_edit(request, pk):
         backup_id = request.POST.get('backup_employee')
         if backup_id:
             try:
-                updated.backup_employee = Employee.objects.get(pk=backup_id)
-            except Employee.DoesNotExist:
-                pass
+                updated.backup_employee = Employee.objects.exclude(pk=employee.pk).get(
+                    pk=backup_id, is_active=True, user__is_active=True)
+            except (Employee.DoesNotExist, ValueError, OverflowError):
+                messages.error(request, "Please select another active employee as backup.")
+                return redirect('leaves:edit', pk=pk)
 
         if updated.start_date and updated.end_date:
             updated.total_days = LeaveRequest._count_working_days(updated.start_date, updated.end_date)
@@ -1430,7 +1468,7 @@ def leave_edit(request, pk):
         if True:
             overlapping = LeaveRequest.objects.filter(
                 employee=employee,
-                status__in=['pending', 'unit_head_approved', 'manager_approved', 'hr_approved', 'approved'],
+                status__in=LeaveRequest.ACTIVE_STATUSES,
                 start_date__lte=updated.end_date,
                 end_date__gte=updated.start_date,
             ).exclude(pk=leave.pk)
@@ -1520,7 +1558,7 @@ def print_leave(request, pk):
 def all_leaves_hr(request):
     """HR/Director view of all leave requests"""
     employee = get_employee(request)
-    if not employee or (not employee.is_hr() and not employee.is_director() and not employee.is_ceo()):
+    if not request.user.is_superuser and (not employee or (not employee.is_hr() and not employee.is_director() and not employee.is_ceo())):
         messages.error(request, "Access denied.")
         return redirect('dashboard:home')
 
@@ -1577,7 +1615,7 @@ def all_leaves_hr(request):
 def leave_records(request):
     """HR/Director: approved leave records filterable by leave type."""
     employee = get_employee(request)
-    if not employee or (not employee.is_hr() and not employee.is_director() and not employee.is_ceo()):
+    if not request.user.is_superuser and (not employee or (not employee.is_hr() and not employee.is_director() and not employee.is_ceo())):
         messages.error(request, "Access denied.")
         return redirect('dashboard:home')
 

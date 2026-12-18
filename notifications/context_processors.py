@@ -56,26 +56,37 @@ def notifications_ctx(request):
                 status=AppraisalRecord.STATUS_COWORKER,
             ).count()
             # Unit head: same logic as pending_unit_head view
-            appraisal_unit_head_count = AppraisalRecord.objects.filter(
-                status=AppraisalRecord.STATUS_UNIT_HEAD,
-            ).filter(
-                Q(employee__unit_head=emp) |
-                Q(employee__unit_head__isnull=True, employee__supervisor=emp)
-            ).count()
+            if request.user.is_superuser:
+                appraisal_unit_head_count = AppraisalRecord.objects.filter(
+                    status=AppraisalRecord.STATUS_UNIT_HEAD,
+                ).count()
+            else:
+                appraisal_unit_head_count = AppraisalRecord.objects.filter(
+                    status=AppraisalRecord.STATUS_UNIT_HEAD,
+                ).filter(
+                    Q(employee__unit_head=emp) |
+                    Q(employee__unit_head__isnull=True, employee__supervisor=emp)
+                ).count()
             # Manager: same logic as pending_manager view
-            appraisal_manager_count = AppraisalRecord.objects.filter(
-                status=AppraisalRecord.STATUS_MANAGER,
-                employee__supervisor=emp,
-            ).count()
-            if emp.is_hr():
+            if request.user.is_superuser:
+                appraisal_manager_count = AppraisalRecord.objects.filter(
+                    status=AppraisalRecord.STATUS_MANAGER,
+                ).count()
+            else:
+                appraisal_manager_count = AppraisalRecord.objects.filter(
+                    status=AppraisalRecord.STATUS_MANAGER,
+                    employee__supervisor=emp,
+                ).count()
+            is_super = request.user.is_superuser
+            if is_super or emp.is_hr():
                 appraisal_hr_count = AppraisalRecord.objects.filter(
                     status=AppraisalRecord.STATUS_HR,
                 ).count()
-            if emp.is_director():
+            if is_super or emp.is_director():
                 appraisal_director_count = AppraisalRecord.objects.filter(
                     status=AppraisalRecord.STATUS_DIRECTOR,
                 ).count()
-            if emp.is_ceo():
+            if is_super or emp.is_ceo():
                 appraisal_ceo_count = AppraisalRecord.objects.filter(
                     status=AppraisalRecord.STATUS_CEO,
                 ).count()
@@ -135,7 +146,13 @@ def notifications_ctx(request):
 
             # Manager Queue badge — always based on direct reports, regardless of role
             # (admin_director may also be a line manager for some employees)
-            if emp.is_manager() or emp.is_director():
+            if request.user.is_superuser:
+                pending_manager_leave_count = LeaveRequest.objects.filter(
+                    Q(status=LeaveRequest.STATUS_PENDING, employee__unit_head__isnull=True) |
+                    Q(status=LeaveRequest.STATUS_UNIT_HEAD_APPROVED) |
+                    Q(status=LeaveRequest.STATUS_NURSE_SUPT_APPROVED, employee__role='manager', employee__requires_nurse_supt=True)
+                ).distinct().count()
+            elif emp.is_manager() or emp.is_director():
                 pending_manager_leave_count = LeaveRequest.objects.filter(
                     employee__supervisor=emp,
                 ).filter(
@@ -153,13 +170,17 @@ def notifications_ctx(request):
 
             # Medical sick leave LM badge — matches lm_queue view exactly
             from medical_leave.models import MedicalSickLeave
-            if emp.is_manager() or emp.is_director():
+            if request.user.is_superuser:
+                pending_medical_lm_count = MedicalSickLeave.objects.filter(
+                    status=MedicalSickLeave.STATUS_PENDING_LINE_MANAGER,
+                ).count()
+            elif emp.is_manager() or emp.is_director():
                 pending_medical_lm_count = MedicalSickLeave.objects.filter(
                     status=MedicalSickLeave.STATUS_PENDING_LINE_MANAGER,
                     employee__supervisor=emp,
                 ).count()
             # Medical sick leave HR badge — matches hr_queue view exactly
-            if emp.is_hr():
+            if request.user.is_superuser or emp.is_hr():
                 pending_medical_hr_count = MedicalSickLeave.objects.filter(
                     status=MedicalSickLeave.STATUS_PENDING_HR,
                 ).count()

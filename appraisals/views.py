@@ -1098,16 +1098,21 @@ def pending_coworker(request):
 @login_required
 def pending_unit_head(request):
     emp = get_employee(request)
-    if not emp:
+    if not emp and not request.user.is_superuser:
         return redirect('dashboard:home')
     from django.db.models import Q
     # unit_head fills if set; otherwise the supervisor fills the comment step
-    records = AppraisalRecord.objects.filter(
-        status=AppraisalRecord.STATUS_UNIT_HEAD,
-    ).filter(
-        Q(employee__unit_head=emp) |
-        Q(employee__unit_head__isnull=True, employee__supervisor=emp)
-    ).select_related('employee__user', 'cycle')
+    if request.user.is_superuser:
+        records = AppraisalRecord.objects.filter(
+            status=AppraisalRecord.STATUS_UNIT_HEAD,
+        )
+    else:
+        records = AppraisalRecord.objects.filter(
+            status=AppraisalRecord.STATUS_UNIT_HEAD,
+        ).filter(
+            Q(employee__unit_head=emp) |
+            Q(employee__unit_head__isnull=True, employee__supervisor=emp)
+        ).select_related('employee__user', 'cycle')
     return render(request, 'appraisals/pending_list.html', {
         'records': records, 'role': 'unit_head',
         'action_url_name': 'appraisals:unit_head_fill',
@@ -1118,12 +1123,17 @@ def pending_unit_head(request):
 @login_required
 def pending_manager(request):
     emp = get_employee(request)
-    if not emp:
+    if not emp and not request.user.is_superuser:
         return redirect('dashboard:home')
-    records = AppraisalRecord.objects.filter(
-        status=AppraisalRecord.STATUS_MANAGER,
-        employee__supervisor=emp,
-    ).select_related('employee__user', 'cycle')
+    if request.user.is_superuser:
+        records = AppraisalRecord.objects.filter(
+            status=AppraisalRecord.STATUS_MANAGER,
+        )
+    else:
+        records = AppraisalRecord.objects.filter(
+            status=AppraisalRecord.STATUS_MANAGER,
+            employee__supervisor=emp,
+        ).select_related('employee__user', 'cycle')
     return render(request, 'appraisals/pending_list.html', {
         'records': records, 'role': 'manager',
         'action_url_name': 'appraisals:manager_fill',
@@ -1150,7 +1160,7 @@ def pending_hr(request):
 @login_required
 def pending_director(request):
     emp = get_employee(request)
-    if not emp or not emp.is_director():
+    if not request.user.is_superuser and (not emp or not emp.is_director()):
         messages.error(request, "Access denied.")
         return redirect('dashboard:home')
     records = AppraisalRecord.objects.filter(
@@ -1166,7 +1176,7 @@ def pending_director(request):
 @login_required
 def pending_ceo(request):
     emp = get_employee(request)
-    if not emp or not emp.is_ceo():
+    if not request.user.is_superuser and (not emp or not emp.is_ceo()):
         messages.error(request, "Access denied.")
         return redirect('dashboard:home')
 
