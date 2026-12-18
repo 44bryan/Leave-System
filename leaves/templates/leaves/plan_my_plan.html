@@ -143,12 +143,7 @@
                             <tr>
                                 <td colspan="3" class="fw-600 text-end">Total Planned Days:</td>
                                 <td class="text-center fw-600 text-primary">
-                                    {% with total=0 %}
-                                    {% for e in entries %}{{ e.total_days|add:0 }}{% endfor %}
-                                    {% endwith %}
-                                    {% for e in entries %}{% if forloop.last %}
-                                    {% endif %}{% endfor %}
-                                    {{ entries|length|add:0 }}
+                                    {{ total_planned_days }}
                                 </td>
                                 <td colspan="3"></td>
                             </tr>

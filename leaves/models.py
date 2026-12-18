@@ -507,7 +507,7 @@ class DeputyExemption(models.Model):
             return False
         if today < self.effective_from:
             return False
-        if self.effective_until and today > self.effective_until:
+        if self.effective_until and today >= self.effective_until:
             return False
         return True
 

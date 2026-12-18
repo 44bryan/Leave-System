@@ -98,8 +98,8 @@ def notifications_ctx(request):
                 ).count()
 
             # Deputy Director badge
+            from leaves.models import LeaveRequest, DeputyExemption
             if is_super or emp.is_deputy_admin_director():
-                from leaves.models import DeputyExemption
                 deputy_qs = LeaveRequest.objects.filter(
                     status=LeaveRequest.STATUS_HR_APPROVED
                 ).exclude(
@@ -110,7 +110,6 @@ def notifications_ctx(request):
                 )
 
             # Leave queue badge — role-specific, matches exactly what the target view shows
-            from leaves.models import LeaveRequest
             from django.urls import reverse
             pending_leave_url = reverse('dashboard:home')
             if request.user.is_superuser or emp.is_hr():

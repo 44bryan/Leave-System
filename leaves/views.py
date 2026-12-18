@@ -302,173 +302,172 @@ def submit_leave(request):
             leave.is_advance = True
 
         # Check for overlapping requests
-        if True:
-            overlapping = LeaveRequest.objects.filter(
-                employee=employee,
-                status__in=LeaveRequest.ACTIVE_STATUSES,
-                start_date__lte=leave.end_date,
-                end_date__gte=leave.start_date,
-            )
-            if overlapping.exists():
-                messages.error(request, "You already have a leave request for overlapping dates.")
-            else:
-                sig_b64 = request.POST.get('signature_data', '')
-                _save_drawn_signature(employee, sig_b64)
-                if sig_b64 and sig_b64.startswith('data:image/'):
-                    leave.employee_sig_b64 = sig_b64
-                elif employee.signature_b64:
-                    leave.employee_sig_b64 = employee.signature_b64
-                leave.save()
-                _notify_backup_selected(leave)
-                deduct_note = ' ⚠ Note: This leave is DEDUCTIBLE and will be subtracted from the employee\'s annual leave balance.' if leave.leave_type.is_deductible else ''
-                if employee.is_intern() or employee.is_wacs_resident():
-                    # Interns and WACS residents skip manager — go directly to HR
-                    role_label = 'Intern' if employee.is_intern() else 'WACS Resident'
-                    leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
-                    leave.save(update_fields=['status'])
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to HR for review.")
-                    for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
-                        notify(
-                            hr_emp.user,
-                            f'{role_label} Leave Request — {employee.get_full_name()}',
-                            f'{employee.get_full_name()} ({role_label}) has submitted a {leave.leave_type} request '
-                            f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
-                            f'No manager approval required — awaiting your HR review.{deduct_note}',
-                            notification_type='leave_submitted',
-                            url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
-                        )
-                elif employee.role in ('admin_director', 'medical_director') or employee.reports_to_ceo:
-                    # Admin Director, Medical Director, or any staff flagged reports_to_ceo — CEO sole approver
-                    role_labels = {'admin_director': 'Administration Director', 'medical_director': 'Medical Director'}
-                    role_label = role_labels.get(employee.role, 'Staff')
-                    leave.status = LeaveRequest.STATUS_HR_APPROVED
-                    leave.save(update_fields=['status'])
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to the CEO for approval.")
-                    for ceo_emp in Employee.objects.filter(role='ceo', is_active=True).select_related('user'):
-                        notify(
-                            ceo_emp.user,
-                            f'{role_label} Leave — Awaiting Your Approval',
-                            f'{employee.get_full_name()} ({role_label}) has submitted a {leave.leave_type} request '
-                            f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). Awaiting your approval.{deduct_note}',
-                            notification_type='leave_submitted',
-                            url=reverse('leaves:ceo_action', kwargs={'pk': leave.pk}),
-                        )
-                elif employee.is_hr():
-                    # HR staff — skip all intermediate steps; Admin Director approves directly
-                    leave.status = LeaveRequest.STATUS_HR_APPROVED
-                    leave.save(update_fields=['status'])
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to Administration Director for approval.")
-                    for dir_emp in Employee.objects.filter(
-                        Q(role__in=('admin_director', 'finance_director')) | Q(acting_role__in=('admin_director', 'finance_director')),
-                        is_active=True
-                    ).select_related('user'):
-                        notify(
-                            dir_emp.user,
-                            f'HR Staff Leave — Awaiting Your Approval — {employee.get_full_name()}',
-                            f'{employee.get_full_name()} (HR) has submitted a {leave.leave_type} request '
-                            f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
-                            f'No intermediate approvals required — awaiting your decision.{deduct_note}',
-                            notification_type='leave_submitted',
-                            url=reverse('leaves:director_action', kwargs={'pk': leave.pk}),
-                        )
-                elif employee.reports_to_hr:
-                    # Reports directly to HR — HR is the FINAL approver, no Director step
-                    leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
-                    leave.save(update_fields=['status'])
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent to HR for final approval.")
-                    for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
-                        notify(
-                            hr_emp.user,
-                            f'Leave Request (HR Final) — {employee.get_full_name()}',
-                            f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
-                            f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
-                            f'You are the final approver — no Director step required.{deduct_note}',
-                            notification_type='leave_submitted',
-                            url=reverse('leaves:hr_action', kwargs={'pk': leave.pk}),
-                        )
-                elif employee.reports_to_director:
-                    # Reports directly to Director — skip unit head and manager; goes to HR then Director
-                    leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
-                    leave.save(update_fields=['status'])
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to HR for review.")
-                    for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
-                        notify(
-                            hr_emp.user,
-                            f'Leave Request (Direct Report) — {employee.get_full_name()}',
-                            f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
-                            f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
-                            f'No unit head or manager approval required — awaiting your HR review.{deduct_note}',
-                            notification_type='leave_submitted',
-                            url=reverse('leaves:hr_action', kwargs={'pk': leave.pk}),
-                        )
-                elif employee.unit_head:
-                    # Has unit head — notify unit head (or their backup if on leave)
-                    effective_uh = get_effective_approver(employee.unit_head)
-                    uh_label = f" (covering for {employee.unit_head.get_full_name()})" if effective_uh != employee.unit_head else ""
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Awaiting Unit Head approval.")
+        overlapping = LeaveRequest.objects.filter(
+            employee=employee,
+            status__in=LeaveRequest.ACTIVE_STATUSES,
+            start_date__lte=leave.end_date,
+            end_date__gte=leave.start_date,
+        )
+        if overlapping.exists():
+            messages.error(request, "You already have a leave request for overlapping dates.")
+        else:
+            sig_b64 = request.POST.get('signature_data', '')
+            _save_drawn_signature(employee, sig_b64)
+            if sig_b64 and sig_b64.startswith('data:image/'):
+                leave.employee_sig_b64 = sig_b64
+            elif employee.signature_b64:
+                leave.employee_sig_b64 = employee.signature_b64
+            leave.save()
+            _notify_backup_selected(leave)
+            deduct_note = ' ⚠ Note: This leave is DEDUCTIBLE and will be subtracted from the employee\'s annual leave balance.' if leave.leave_type.is_deductible else ''
+            if employee.is_intern() or employee.is_wacs_resident():
+                # Interns and WACS residents skip manager — go directly to HR
+                role_label = 'Intern' if employee.is_intern() else 'WACS Resident'
+                leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
+                leave.save(update_fields=['status'])
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to HR for review.")
+                for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
                     notify(
-                        effective_uh.user,
+                        hr_emp.user,
+                        f'{role_label} Leave Request — {employee.get_full_name()}',
+                        f'{employee.get_full_name()} ({role_label}) has submitted a {leave.leave_type} request '
+                        f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
+                        f'No manager approval required — awaiting your HR review.{deduct_note}',
+                        notification_type='leave_submitted',
+                        url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
+                    )
+            elif employee.role in ('admin_director', 'medical_director') or employee.reports_to_ceo:
+                # Admin Director, Medical Director, or any staff flagged reports_to_ceo — CEO sole approver
+                role_labels = {'admin_director': 'Administration Director', 'medical_director': 'Medical Director'}
+                role_label = role_labels.get(employee.role, 'Staff')
+                leave.status = LeaveRequest.STATUS_HR_APPROVED
+                leave.save(update_fields=['status'])
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to the CEO for approval.")
+                for ceo_emp in Employee.objects.filter(role='ceo', is_active=True).select_related('user'):
+                    notify(
+                        ceo_emp.user,
+                        f'{role_label} Leave — Awaiting Your Approval',
+                        f'{employee.get_full_name()} ({role_label}) has submitted a {leave.leave_type} request '
+                        f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). Awaiting your approval.{deduct_note}',
+                        notification_type='leave_submitted',
+                        url=reverse('leaves:ceo_action', kwargs={'pk': leave.pk}),
+                    )
+            elif employee.is_hr():
+                # HR staff — skip all intermediate steps; Admin Director approves directly
+                leave.status = LeaveRequest.STATUS_HR_APPROVED
+                leave.save(update_fields=['status'])
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to Administration Director for approval.")
+                for dir_emp in Employee.objects.filter(
+                    Q(role__in=('admin_director', 'finance_director')) | Q(acting_role__in=('admin_director', 'finance_director')),
+                    is_active=True
+                ).select_related('user'):
+                    notify(
+                        dir_emp.user,
+                        f'HR Staff Leave — Awaiting Your Approval — {employee.get_full_name()}',
+                        f'{employee.get_full_name()} (HR) has submitted a {leave.leave_type} request '
+                        f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
+                        f'No intermediate approvals required — awaiting your decision.{deduct_note}',
+                        notification_type='leave_submitted',
+                        url=reverse('leaves:director_action', kwargs={'pk': leave.pk}),
+                    )
+            elif employee.reports_to_hr:
+                # Reports directly to HR — HR is the FINAL approver, no Director step
+                leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
+                leave.save(update_fields=['status'])
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent to HR for final approval.")
+                for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
+                    notify(
+                        hr_emp.user,
+                        f'Leave Request (HR Final) — {employee.get_full_name()}',
+                        f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
+                        f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
+                        f'You are the final approver — no Director step required.{deduct_note}',
+                        notification_type='leave_submitted',
+                        url=reverse('leaves:hr_action', kwargs={'pk': leave.pk}),
+                    )
+            elif employee.reports_to_director:
+                # Reports directly to Director — skip unit head and manager; goes to HR then Director
+                leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
+                leave.save(update_fields=['status'])
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to HR for review.")
+                for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
+                    notify(
+                        hr_emp.user,
+                        f'Leave Request (Direct Report) — {employee.get_full_name()}',
+                        f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
+                        f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
+                        f'No unit head or manager approval required — awaiting your HR review.{deduct_note}',
+                        notification_type='leave_submitted',
+                        url=reverse('leaves:hr_action', kwargs={'pk': leave.pk}),
+                    )
+            elif employee.unit_head:
+                # Has unit head — notify unit head (or their backup if on leave)
+                effective_uh = get_effective_approver(employee.unit_head)
+                uh_label = f" (covering for {employee.unit_head.get_full_name()})" if effective_uh != employee.unit_head else ""
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Awaiting Unit Head approval.")
+                notify(
+                    effective_uh.user,
+                    f'New Leave Request — {employee.get_full_name()}',
+                    f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
+                    f'for {leave.total_days} day(s) ({leave.start_date} to {leave.end_date}). '
+                    f'Awaiting your Unit Head approval{uh_label}.{deduct_note}',
+                    notification_type='leave_submitted',
+                    url=reverse('leaves:unit_head_action', kwargs={'pk': leave.pk}),
+                )
+            elif employee.is_manager() and employee.requires_nurse_supt and employee.nurse_superintendent:
+                # Ophthalmic line manager — Nurse Superintendent approves FIRST, then their supervisor
+                effective_ns = get_effective_approver(employee.nurse_superintendent)
+                ns_label = f" (covering for {employee.nurse_superintendent.get_full_name()})" if effective_ns != employee.nurse_superintendent else ""
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Awaiting Nurse Superintendent approval.")
+                notify(
+                    effective_ns.user,
+                    f'Leave Request (Line Manager) — {employee.get_full_name()}',
+                    f'{employee.get_full_name()} (Line Manager) has submitted a {leave.leave_type} request '
+                    f'for {leave.total_days} day(s) ({leave.start_date} to {leave.end_date}). '
+                    f'Your approval as Nurse Superintendent is required first{ns_label}.{deduct_note}',
+                    notification_type='leave_submitted',
+                    url=reverse('leaves:nurse_supt_action', kwargs={'pk': leave.pk}),
+                )
+            elif employee.supervisor and employee.supervisor.is_director():
+                # Supervisor is a Director — skip manager step, go directly to HR then Director
+                leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
+                leave.save(update_fields=['status'])
+                messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to HR for review.")
+                for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
+                    notify(
+                        hr_emp.user,
+                        f'Leave Request (Director Report) — {employee.get_full_name()}',
+                        f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
+                        f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
+                        f'No manager approval required — awaiting your HR review.{deduct_note}',
+                        notification_type='leave_submitted',
+                        url=reverse('leaves:hr_action', kwargs={'pk': leave.pk}),
+                    )
+            else:
+                # No unit head — notify supervisor (or their backup if on leave)
+                messages.success(request, f"Leave request submitted successfully for {leave.total_days} day(s). Awaiting manager approval.")
+                if employee.supervisor:
+                    effective_sup = get_effective_approver(employee.supervisor)
+                    sup_label = f" (covering for {employee.supervisor.get_full_name()})" if effective_sup != employee.supervisor else ""
+                    notify(
+                        effective_sup.user,
                         f'New Leave Request — {employee.get_full_name()}',
                         f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
                         f'for {leave.total_days} day(s) ({leave.start_date} to {leave.end_date}). '
-                        f'Awaiting your Unit Head approval{uh_label}.{deduct_note}',
+                        f'Awaiting your approval{sup_label}.{deduct_note}',
                         notification_type='leave_submitted',
-                        url=reverse('leaves:unit_head_action', kwargs={'pk': leave.pk}),
+                        url=reverse('leaves:manager_action', kwargs={'pk': leave.pk}),
                     )
-                elif employee.is_manager() and employee.requires_nurse_supt and employee.nurse_superintendent:
-                    # Ophthalmic line manager — Nurse Superintendent approves FIRST, then their supervisor
-                    effective_ns = get_effective_approver(employee.nurse_superintendent)
-                    ns_label = f" (covering for {employee.nurse_superintendent.get_full_name()})" if effective_ns != employee.nurse_superintendent else ""
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Awaiting Nurse Superintendent approval.")
-                    notify(
-                        effective_ns.user,
-                        f'Leave Request (Line Manager) — {employee.get_full_name()}',
-                        f'{employee.get_full_name()} (Line Manager) has submitted a {leave.leave_type} request '
-                        f'for {leave.total_days} day(s) ({leave.start_date} to {leave.end_date}). '
-                        f'Your approval as Nurse Superintendent is required first{ns_label}.{deduct_note}',
-                        notification_type='leave_submitted',
-                        url=reverse('leaves:nurse_supt_action', kwargs={'pk': leave.pk}),
-                    )
-                elif employee.supervisor and employee.supervisor.is_director():
-                    # Supervisor is a Director — skip manager step, go directly to HR then Director
-                    leave.status = LeaveRequest.STATUS_MANAGER_APPROVED
-                    leave.save(update_fields=['status'])
-                    messages.success(request, f"Leave request submitted for {leave.total_days} day(s). Sent directly to HR for review.")
-                    for hr_emp in Employee.objects.filter(role='hr', is_active=True).select_related('user'):
-                        notify(
-                            hr_emp.user,
-                            f'Leave Request (Director Report) — {employee.get_full_name()}',
-                            f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
-                            f'for {leave.total_days} day(s) ({leave.start_date} → {leave.end_date}). '
-                            f'No manager approval required — awaiting your HR review.{deduct_note}',
-                            notification_type='leave_submitted',
-                            url=reverse('leaves:hr_action', kwargs={'pk': leave.pk}),
-                        )
-                else:
-                    # No unit head — notify supervisor (or their backup if on leave)
-                    messages.success(request, f"Leave request submitted successfully for {leave.total_days} day(s). Awaiting manager approval.")
-                    if employee.supervisor:
-                        effective_sup = get_effective_approver(employee.supervisor)
-                        sup_label = f" (covering for {employee.supervisor.get_full_name()})" if effective_sup != employee.supervisor else ""
-                        notify(
-                            effective_sup.user,
-                            f'New Leave Request — {employee.get_full_name()}',
-                            f'{employee.get_full_name()} has submitted a {leave.leave_type} request '
-                            f'for {leave.total_days} day(s) ({leave.start_date} to {leave.end_date}). '
-                            f'Awaiting your approval{sup_label}.{deduct_note}',
-                            notification_type='leave_submitted',
-                            url=reverse('leaves:manager_action', kwargs={'pk': leave.pk}),
-                        )
-                try:
-                    from dashboard.models import AuditLog
-                    AuditLog.log(
-                        request, AuditLog.ACTION_LEAVE_SUBMIT,
-                        f"Submitted {leave.leave_type} leave request for {leave.total_days} day(s) "
-                        f"({leave.start_date} → {leave.end_date})",
-                    )
-                except Exception:
-                    pass
-                return redirect('leaves:my_requests')
+            try:
+                from dashboard.models import AuditLog
+                AuditLog.log(
+                    request, AuditLog.ACTION_LEAVE_SUBMIT,
+                    f"Submitted {leave.leave_type} leave request for {leave.total_days} day(s) "
+                    f"({leave.start_date} → {leave.end_date})",
+                )
+            except Exception:
+                pass
+            return redirect('leaves:my_requests')
 
     return render(request, 'leaves/request_form.html', _ctx(form))
 
@@ -1651,36 +1650,35 @@ def leave_edit(request, pk):
         if updated.leave_type.is_deductible and updated.total_days > balance.remaining_days + leave.total_days:
             updated.is_advance = True
 
-        if True:
-            overlapping = LeaveRequest.objects.filter(
-                employee=employee,
-                status__in=LeaveRequest.ACTIVE_STATUSES,
-                start_date__lte=updated.end_date,
-                end_date__gte=updated.start_date,
-            ).exclude(pk=leave.pk)
-            if overlapping.exists():
-                messages.error(request, "You already have a leave request for overlapping dates.")
-            else:
-                updated.save()
-                messages.success(request, "Leave request updated successfully.")
+        overlapping = LeaveRequest.objects.filter(
+            employee=employee,
+            status__in=LeaveRequest.ACTIVE_STATUSES,
+            start_date__lte=updated.end_date,
+            end_date__gte=updated.start_date,
+        ).exclude(pk=leave.pk)
+        if overlapping.exists():
+            messages.error(request, "You already have a leave request for overlapping dates.")
+        else:
+            updated.save()
+            messages.success(request, "Leave request updated successfully.")
 
-                # Notify unit head and line manager about the change
-                notif_title = f'Leave Request Edited — {employee.get_full_name()}'
-                notif_msg = (
-                    f'{employee.get_full_name()} has edited their {updated.leave_type} leave request '
-                    f'(now: {updated.start_date} → {updated.end_date}, {updated.total_days} day(s)). '
-                    f'Please review the updated request before approving.'
-                )
-                detail_url = reverse('leaves:detail', kwargs={'pk': pk})
-                recipients = set()
-                if employee.unit_head:
-                    recipients.add(employee.unit_head.user)
-                if employee.supervisor:
-                    recipients.add(employee.supervisor.user)
-                for recipient in recipients:
-                    notify(recipient, notif_title, notif_msg,
-                           notification_type='leave_submitted', url=detail_url)
-                return redirect('leaves:detail', pk=pk)
+            # Notify unit head and line manager about the change
+            notif_title = f'Leave Request Edited — {employee.get_full_name()}'
+            notif_msg = (
+                f'{employee.get_full_name()} has edited their {updated.leave_type} leave request '
+                f'(now: {updated.start_date} → {updated.end_date}, {updated.total_days} day(s)). '
+                f'Please review the updated request before approving.'
+            )
+            detail_url = reverse('leaves:detail', kwargs={'pk': pk})
+            recipients = set()
+            if employee.unit_head:
+                recipients.add(employee.unit_head.user)
+            if employee.supervisor:
+                recipients.add(employee.supervisor.user)
+            for recipient in recipients:
+                notify(recipient, notif_title, notif_msg,
+                       notification_type='leave_submitted', url=detail_url)
+            return redirect('leaves:detail', pk=pk)
 
     leave_types = LeaveType.objects.filter(is_active=True).values('id', 'is_deductible')
     deductible_map = json.dumps({str(lt['id']): lt['is_deductible'] for lt in leave_types})
@@ -2593,7 +2591,7 @@ def plan_my_plan(request):
                         "Tentative Leave Plan Submitted",
                         f"{emp.get_full_name()} submitted their {year} tentative leave plan ({count} entr{'y' if count == 1 else 'ies'}) for your review.",
                         notification_type="info",
-                        url="/leaves/plan/manager/?year=" + str(year),
+                        url=reverse('leaves:plan_manager') + "?year=" + str(year),
                     )
         return redirect(request.path + "?year=" + str(year))
 
@@ -2605,6 +2603,7 @@ def plan_my_plan(request):
         except TentativeLeavePlan.DoesNotExist:
             pass
 
+    total_planned_days = sum(e.total_days for e in entries)
     return render(request, "leaves/plan_my_plan.html", {
         "entries": entries,
         "year": year,
@@ -2612,6 +2611,7 @@ def plan_my_plan(request):
         "leave_types": leave_types,
         "has_draft": entries.filter(status__in=["draft","rejected"]).exists(),
         "edit_entry": edit_entry,
+        "total_planned_days": total_planned_days,
     })
 
 
@@ -2654,7 +2654,7 @@ def plan_manager_review(request):
                 f"Your tentative leave plan ({entry.planned_start.strftime('%d %b')}–{entry.planned_end.strftime('%d %b %Y')}, {entry.total_days} day{'s' if entry.total_days != 1 else ''}) has been confirmed by your manager."
                 + (f" Note: {note}" if note else ""),
                 notification_type="success",
-                url="/leaves/plan/my/",
+                url=reverse('leaves:plan_my'),
             )
         elif action == "reject":
             entry.status = "rejected"
@@ -2670,7 +2670,7 @@ def plan_manager_review(request):
                 f"Your tentative leave plan ({entry.planned_start.strftime('%d %b')}–{entry.planned_end.strftime('%d %b %Y')}) was rejected by your manager."
                 + (f" Reason: {note}" if note else ""),
                 notification_type="warning",
-                url="/leaves/plan/my/",
+                url=reverse('leaves:plan_my'),
             )
         return redirect(request.path + "?year=" + str(year))
 
