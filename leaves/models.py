@@ -451,6 +451,72 @@ class TentativeLeavePlan(models.Model):
         return self.status in ('draft', 'rejected')
 
 
+class LeaveTransaction(models.Model):
+    """Immutable ledger entry for every event that affects an employee's leave balance."""
+    TXN_ACCRUAL       = 'accrual'
+    TXN_CARRY_FORWARD  = 'carry_forward'
+    TXN_DEDUCTION      = 'deduction'
+    TXN_REVERSAL       = 'reversal'
+    TXN_MODIFICATION   = 'modification'
+    TXN_CANCELLATION   = 'cancellation'
+    TXN_ENTITLEMENT_ADJ = 'entitlement_adj'
+    TXN_CHOICES = [
+        (TXN_ACCRUAL,         'Annual Accrual'),
+        (TXN_CARRY_FORWARD,   'Carry Forward'),
+        (TXN_DEDUCTION,       'Leave Deduction'),
+        (TXN_REVERSAL,        'Leave Reversal'),
+        (TXN_MODIFICATION,    'Leave Modification'),
+        (TXN_CANCELLATION,    'Leave Cancellation'),
+        (TXN_ENTITLEMENT_ADJ, 'Entitlement Adjustment'),
+    ]
+
+    employee       = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='leave_transactions')
+    year           = models.PositiveIntegerField()
+    txn_type       = models.CharField(max_length=20, choices=TXN_CHOICES)
+    days           = models.DecimalField(max_digits=6, decimal_places=1,
+                                         help_text='Positive = credit (adds to balance), Negative = debit (reduces balance).')
+    balance_after  = models.DecimalField(max_digits=6, decimal_places=1,
+                                         help_text='Running balance after this transaction.')
+    leave_request  = models.ForeignKey('LeaveRequest', on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='transactions')
+    description    = models.CharField(max_length=255)
+    performed_by   = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='leave_txns_performed')
+    created_at     = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['employee', 'year']),
+        ]
+
+    def __str__(self):
+        sign = '+' if self.days >= 0 else ''
+        return f'{self.employee} | {self.get_txn_type_display()} | {sign}{self.days}d | bal={self.balance_after}d'
+
+    @classmethod
+    def record(cls, employee, year, txn_type, days, description, leave_request=None, performed_by=None):
+        """Create a transaction and compute running balance."""
+        from django.db.models import Sum
+        from decimal import Decimal
+        # Get current ledger balance
+        agg = cls.objects.filter(employee=employee, year=year).aggregate(
+            total=Sum('days')
+        )
+        current_bal = agg['total'] or Decimal('0')
+        new_bal = current_bal + Decimal(str(days))
+        return cls.objects.create(
+            employee=employee,
+            year=year,
+            txn_type=txn_type,
+            days=Decimal(str(days)),
+            balance_after=new_bal,
+            leave_request=leave_request,
+            description=description,
+            performed_by=performed_by,
+        )
+
+
 class DeputyExemption(models.Model):
     """Employees/roles/departments exempted from mandatory Deputy Admin Director approval."""
     SCOPE_EMPLOYEE = 'employee'

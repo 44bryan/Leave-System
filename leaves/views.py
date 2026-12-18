@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.db.models import Q
 from django.urls import reverse
 from datetime import date
-from .models import LeaveRequest, LeaveBalance, LeaveType, LeaveConsultation
+from .models import LeaveRequest, LeaveBalance, LeaveType, LeaveConsultation, LeaveTransaction
 from .forms import LeaveRequestForm, ApprovalForm
 from .seniority import seniority_entitlement
 from accounts.models import Employee
@@ -135,6 +135,38 @@ def _check_self_approval(request, leave, redirect_url='dashboard:home'):
         messages.error(request, "You cannot approve your own leave request.")
         return redirect(redirect_url)
     return None
+
+
+def _record_deduction(leave, performed_by=None):
+    """Record a leave balance deduction transaction when leave is fully approved."""
+    if not leave.leave_type.is_deductible:
+        return
+    year = leave.start_date.year
+    LeaveTransaction.record(
+        employee=leave.employee,
+        year=year,
+        txn_type=LeaveTransaction.TXN_DEDUCTION,
+        days=-leave.total_days,
+        description=f'{leave.leave_type} approved ({leave.start_date} → {leave.end_date}, {leave.total_days}d)',
+        leave_request=leave,
+        performed_by=performed_by,
+    )
+
+
+def _record_credit(leave, txn_type, label, performed_by=None):
+    """Record a credit (reversal/cancellation) transaction when approved leave is cancelled or reversed."""
+    if not leave.leave_type.is_deductible:
+        return
+    year = leave.start_date.year
+    LeaveTransaction.record(
+        employee=leave.employee,
+        year=year,
+        txn_type=txn_type,
+        days=leave.total_days,
+        description=f'{label}: {leave.leave_type} ({leave.start_date} → {leave.end_date}, {leave.total_days}d)',
+        leave_request=leave,
+        performed_by=performed_by,
+    )
 
 
 def _notify_backup_selected(leave):
@@ -843,6 +875,8 @@ def manager_action(request, pk):
                     url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
                 )
             leave.save()
+            if action == 'approve' and leave.status == LeaveRequest.STATUS_APPROVED:
+                _record_deduction(leave, performed_by=request.user)
             try:
                 from dashboard.models import AuditLog
                 audit_action = AuditLog.ACTION_LEAVE_APPROVE if action == 'approve' else AuditLog.ACTION_LEAVE_REJECT
@@ -1152,6 +1186,8 @@ def hr_action(request, pk):
                     url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
                 )
             leave.save()
+            if action == 'approve' and leave.status == LeaveRequest.STATUS_APPROVED:
+                _record_deduction(leave, performed_by=request.user)
             try:
                 from dashboard.models import AuditLog
                 audit_action = AuditLog.ACTION_LEAVE_APPROVE if action == 'approve' else AuditLog.ACTION_LEAVE_REJECT
@@ -1311,6 +1347,8 @@ def deputy_action(request, pk):
                     url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
                 )
             leave.save()
+            if action == 'approve' and leave.status == LeaveRequest.STATUS_APPROVED:
+                _record_deduction(leave, performed_by=request.user)
             try:
                 from dashboard.models import AuditLog
                 audit_action = AuditLog.ACTION_LEAVE_APPROVE if action == 'approve' else AuditLog.ACTION_LEAVE_REJECT
@@ -1459,6 +1497,8 @@ def director_action(request, pk):
                     url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
                 )
             leave.save()
+            if action == 'approve' and leave.status == LeaveRequest.STATUS_APPROVED:
+                _record_deduction(leave, performed_by=request.user)
             try:
                 from dashboard.models import AuditLog
                 audit_action = AuditLog.ACTION_LEAVE_APPROVE if action == 'approve' else AuditLog.ACTION_LEAVE_REJECT
@@ -1564,6 +1604,7 @@ def ceo_action(request, pk):
                 _mark_advance_if_needed(leave)
                 _notify_backup_confirmed(leave)
                 leave.save()
+                _record_deduction(leave, performed_by=request.user)
                 messages.success(request, "Leave request FULLY APPROVED by CEO.")
                 cover_note = ''
                 if leave.employee.role == 'admin_director':
@@ -1937,12 +1978,16 @@ def admin_override_leave(request, pk):
     reason = request.POST.get('admin_reason', '').strip()
 
     if action == 'cancel':
+        was_approved = leave.status == LeaveRequest.STATUS_APPROVED
         leave.status = LeaveRequest.STATUS_CANCELLED
         leave.director_remarks = f"[Admin cancelled] {reason}"
         leave.save()
+        if was_approved:
+            _record_credit(leave, LeaveTransaction.TXN_CANCELLATION, 'Admin cancellation', performed_by=request.user)
         messages.success(request, f"Leave request #{pk} cancelled by admin. Balance restored automatically.")
 
     elif action == 'revert':
+        was_approved = leave.status == LeaveRequest.STATUS_APPROVED
         # Send back to pending — clears all approval chain
         leave.status = LeaveRequest.STATUS_PENDING
         leave.manager_action_by = None
@@ -1955,6 +2000,8 @@ def admin_override_leave(request, pk):
         leave.director_action_date = None
         leave.director_remarks = f"[Admin reverted to pending] {reason}"
         leave.save()
+        if was_approved:
+            _record_credit(leave, LeaveTransaction.TXN_REVERSAL, 'Admin revert to pending', performed_by=request.user)
         messages.success(request, f"Leave request #{pk} reverted to Pending. It must go through approval again.")
 
     return redirect('leaves:detail', pk=pk)
@@ -2092,6 +2139,8 @@ def leave_reversal(request, pk):
                 original_total_days=original_days,
             )
             messages.success(request, f"Leave #{pk} reversed and cancelled. Audit record saved.")
+            if original_status == LeaveRequest.STATUS_APPROVED:
+                _record_credit(leave, LeaveTransaction.TXN_REVERSAL, f'HR reversal: {reason}', performed_by=request.user)
 
         else:  # modified
             try:
@@ -2127,6 +2176,19 @@ def leave_reversal(request, pk):
                 new_total_days=new_days,
             )
             messages.success(request, f"Leave #{pk} modified: {p_start} → {p_end} ({new_days} days). Audit record saved.")
+            # Record modification transaction if approved and deductible
+            if original_status == LeaveRequest.STATUS_APPROVED and leave.leave_type.is_deductible:
+                day_diff = original_days - new_days  # positive = credit, negative = extra deduction
+                if day_diff != 0:
+                    LeaveTransaction.record(
+                        employee=leave.employee,
+                        year=leave.start_date.year,
+                        txn_type=LeaveTransaction.TXN_MODIFICATION,
+                        days=day_diff,
+                        description=f'HR modification: {original_days}d → {new_days}d ({reason})',
+                        leave_request=leave,
+                        performed_by=request.user,
+                    )
 
         # Notify all parties
         from notifications.utils import notify as _notify
@@ -2203,6 +2265,50 @@ def leave_reversals_report(request):
         'reversals': reversals,
         'emp_q': emp_q,
         'action_q': action_q,
+    })
+
+
+@login_required
+def balance_reconciliation(request):
+    """HR/superuser: view leave transaction ledger with running balances for any employee."""
+    viewer = None
+    try:
+        viewer = request.user.employee
+    except Exception:
+        pass
+    if not (request.user.is_superuser or (viewer and viewer.is_hr())):
+        messages.error(request, "Access denied.")
+        return redirect('dashboard:home')
+
+    emp_pk = request.GET.get('employee', '').strip()
+    year = request.GET.get('year', '').strip()
+    if not year:
+        year = str(date.today().year)
+
+    transactions = LeaveTransaction.objects.none()
+    target = None
+    balance = None
+
+    if emp_pk:
+        try:
+            target = Employee.objects.select_related('user').get(pk=int(emp_pk))
+            transactions = LeaveTransaction.objects.filter(
+                employee=target, year=int(year)
+            ).select_related('leave_request__leave_type', 'performed_by').order_by('created_at')
+            balance = LeaveBalance.objects.filter(employee=target, year=int(year)).first()
+        except (ValueError, Employee.DoesNotExist):
+            messages.error(request, "Employee not found.")
+
+    employees = Employee.objects.filter(is_active=True).select_related('user').order_by('user__first_name')
+
+    return render(request, 'leaves/balance_reconciliation.html', {
+        'transactions': transactions,
+        'target': target,
+        'balance': balance,
+        'employees': employees,
+        'selected_emp': emp_pk,
+        'selected_year': year,
+        'years': range(2020, date.today().year + 2),
     })
 
 
@@ -2418,8 +2524,18 @@ def set_leave_entitlement(request):
             defaults={'total_entitlement': days}
         )
         if balance.total_entitlement != days:
+            old_entitlement = balance.total_entitlement
             balance.total_entitlement = days
             balance.save(update_fields=['total_entitlement'])
+            diff = days - old_entitlement
+            LeaveTransaction.record(
+                employee=target,
+                year=year,
+                txn_type=LeaveTransaction.TXN_ENTITLEMENT_ADJ,
+                days=diff,
+                description=f'Entitlement adjusted: {old_entitlement}d → {days}d',
+                performed_by=request.user,
+            )
         messages.success(
             request,
             f"Leave entitlement for {target.get_full_name()} ({year}) set to {days} days."

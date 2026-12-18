@@ -1521,6 +1521,11 @@
                 </a>
             </li>
             <li class="nav-item-sidebar">
+                <a href="{% url 'leaves:balance_reconciliation' %}" class="nav-link-sidebar {% block nav_balance_recon %}{% endblock %}">
+                    <i class="bi bi-journal-text"></i> {% trans "Balance Reconciliation" %}
+                </a>
+            </li>
+            <li class="nav-item-sidebar">
                 <a href="{% url 'recognition:direct_award' %}" class="nav-link-sidebar {% block nav_direct_award %}{% endblock %}">
                     <i class="bi bi-trophy-fill"></i> {% trans "Issue Direct Award" %}
                 </a>
