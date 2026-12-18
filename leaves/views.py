@@ -355,6 +355,24 @@ def submit_leave(request):
         if overlapping.exists():
             messages.error(request, "You already have a leave request for overlapping dates.")
         else:
+            # Warn (non-blocking) if team overlap is high
+            if employee.department:
+                dept_concurrent = LeaveRequest.objects.filter(
+                    employee__department=employee.department,
+                    status__in=(LeaveRequest.STATUS_APPROVED,) + LeaveRequest.ACTIVE_STATUSES,
+                    start_date__lte=leave.end_date,
+                    end_date__gte=leave.start_date,
+                ).exclude(employee=employee).values_list('employee_id', flat=True).distinct()
+                dept_total = Employee.objects.filter(
+                    department=employee.department, is_active=True
+                ).count()
+                if dept_total > 1 and dept_concurrent.count() >= (dept_total * 0.5):
+                    messages.warning(
+                        request,
+                        f"Note: {dept_concurrent.count()} of {dept_total} colleagues in your department "
+                        f"already have leave during this period. Your request has been submitted."
+                    )
+
             sig_b64 = request.POST.get('signature_data', '')
             _save_drawn_signature(employee, sig_b64)
             if sig_b64 and sig_b64.startswith('data:image/'):

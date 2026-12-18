@@ -269,6 +269,46 @@
             </div>
         </div>
 
+        <!-- Year-End Checklist -->
+        <div class="card animate-in delay-1 mt-3" style="border-color:#86efac;">
+            <div class="card-header" style="background:#f0fdf4;border-color:#86efac;">
+                <i class="bi bi-clipboard-check me-2" style="color:#059669;"></i>
+                <strong>{% trans "Year-End Transition Checklist" %}</strong>
+            </div>
+            <div class="card-body p-4">
+                <p style="font-size:.82rem;color:#4a6b7c;margin-bottom:16px;">
+                    {% trans "Complete these steps in order at the end of each year to transition to the new leave year." %}
+                </p>
+                <ol style="font-size:.85rem;line-height:2.2;padding-left:20px;">
+                    <li>
+                        <strong>{% trans "Ensure all pending approvals are resolved" %}</strong>
+                        <span class="text-muted small">— reject or approve all in-progress leaves</span>
+                    </li>
+                    <li>
+                        <strong>{% trans "Review & correct any leave discrepancies" %}</strong>
+                        <span class="text-muted small">— use
+                        <a href="{% url 'leaves:balance_reconciliation' %}">Balance Reconciliation</a></span>
+                    </li>
+                    <li>
+                        <strong>{% trans "Apply seniority-based entitlements" %}</strong>
+                        <span class="text-muted small">— update entitlements for the current year (above)</span>
+                    </li>
+                    <li>
+                        <strong>{% trans "Run Carry Forward" %}</strong>
+                        <span class="text-muted small">— transfers remaining days to the new year (below)</span>
+                    </li>
+                    <li>
+                        <strong>{% trans "Create new year balances" %}</strong>
+                        <span class="text-muted small">— run <code>python manage.py create_year_balances --year YYYY</code> on the server</span>
+                    </li>
+                    <li>
+                        <strong>{% trans "Verify new year balances" %}</strong>
+                        <span class="text-muted small">— check the tracker below shows correct entitlements</span>
+                    </li>
+                </ol>
+            </div>
+        </div>
+
         <!-- Year-End: Carry Forward -->
         <div class="card animate-in delay-1 mt-3">
             <div class="card-header" style="background:#e0f2fe;border-color:#7dd3fc;">

@@ -129,6 +129,97 @@ class Command(BaseCommand):
                         url='/leaves/all/',
                     )
 
+        # Nurse Superintendent approved — awaiting HR
+        ns_approved = LeaveRequest.objects.filter(
+            status=LeaveRequest.STATUS_NURSE_SUPT_APPROVED,
+            updated_at__lte=cutoff,
+        ).select_related('employee__user')
+
+        if ns_approved.exists():
+            count = ns_approved.count()
+            hr_staff = Employee.objects.filter(role='hr', is_active=True).select_related('user')
+            for hr_emp in hr_staff:
+                title = 'Reminder: Leave Requests Awaiting HR Approval'
+                if not already_reminded(hr_emp.user, 'Leave Requests Awaiting HR'):
+                    send(
+                        hr_emp.user,
+                        title,
+                        f'There {"is" if count == 1 else "are"} {count} leave request{"s" if count > 1 else ""} '
+                        f'awaiting HR approval (from Nurse Superintendent stage).',
+                        url='/leaves/hr/pending/',
+                    )
+
+        # HR approved — awaiting Deputy Director or Director
+        from leaves.models import DeputyExemption
+        from django.urls import reverse
+        hr_approved = LeaveRequest.objects.filter(
+            status=LeaveRequest.STATUS_HR_APPROVED,
+            updated_at__lte=cutoff,
+        ).select_related('employee__user', 'employee__department')
+
+        deputy_pending = []
+        director_direct = []
+        for lr in hr_approved:
+            emp = lr.employee
+            if emp.role in ('admin_director', 'medical_director') or emp.reports_to_ceo:
+                continue  # CEO handles these
+            if DeputyExemption.is_exempt(emp):
+                director_direct.append(lr)
+            else:
+                deputy_pending.append(lr)
+
+        if deputy_pending:
+            deputies = Employee.objects.filter(
+                role='deputy_admin_director', is_active=True
+            ).select_related('user')
+            for dep in deputies:
+                title = 'Reminder: Leave Requests Awaiting Deputy Director Approval'
+                if not already_reminded(dep.user, 'Awaiting Deputy Director'):
+                    send(
+                        dep.user,
+                        title,
+                        f'{len(deputy_pending)} leave request{"s" if len(deputy_pending) > 1 else ""} '
+                        f'awaiting your approval as Deputy Director.',
+                        url='/leaves/deputy/pending/',
+                    )
+
+        if director_direct:
+            directors = Employee.objects.filter(
+                role__in=('admin_director', 'finance_director'), is_active=True
+            ).select_related('user')
+            for d in directors:
+                title = 'Reminder: Leave Requests Awaiting Director Approval'
+                if not already_reminded(d.user, 'Awaiting Director'):
+                    send(
+                        d.user,
+                        title,
+                        f'{len(director_direct)} leave request{"s" if len(director_direct) > 1 else ""} '
+                        f'awaiting your final approval.',
+                        url='/leaves/director/pending/',
+                    )
+
+        # Deputy approved — awaiting Director
+        deputy_approved = LeaveRequest.objects.filter(
+            status=LeaveRequest.STATUS_DEPUTY_APPROVED,
+            updated_at__lte=cutoff,
+        ).select_related('employee__user')
+
+        if deputy_approved.exists():
+            count = deputy_approved.count()
+            directors = Employee.objects.filter(
+                role__in=('admin_director', 'finance_director'), is_active=True
+            ).select_related('user')
+            for d in directors:
+                title = 'Reminder: Leave Requests Awaiting Director Approval'
+                if not already_reminded(d.user, 'Awaiting Director'):
+                    send(
+                        d.user,
+                        title,
+                        f'{count} leave request{"s" if count > 1 else ""} '
+                        f'awaiting your final approval (Deputy-approved stage).',
+                        url='/leaves/director/pending/',
+                    )
+
         # ── Appraisals ──────────────────────────────────────────────────────
         from appraisals.models import AppraisalRecord
         from datetime import date
