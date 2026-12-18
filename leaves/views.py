@@ -1700,20 +1700,20 @@ def leave_edit(request, pk):
         defaults={'total_entitlement': seniority_entitlement(employee)}
     )
 
-    dept_employees = Employee.objects.filter(
-        department=employee.department, is_active=True,
-    ).exclude(pk=employee.pk).select_related('user')
+    all_employees = Employee.objects.filter(
+        is_active=True,
+    ).exclude(pk=employee.pk).select_related('user', 'department')
     on_leave_pks = set(
         LeaveRequest.objects.filter(
             status='approved',
-            employee__in=dept_employees,
+            employee__in=all_employees,
             start_date__lte=date.today(),
             end_date__gte=date.today(),
         ).values_list('employee_id', flat=True)
     )
     backup_choices = [
-        {'id': e.pk, 'name': e.get_full_name(), 'unavailable': e.pk in on_leave_pks}
-        for e in dept_employees
+        {'id': e.pk, 'name': e.get_full_name(), 'dept': str(e.department or ''), 'unavailable': e.pk in on_leave_pks}
+        for e in all_employees
     ]
 
     form = LeaveRequestForm(request.POST or None, request.FILES or None, instance=leave)
@@ -1733,6 +1733,8 @@ def leave_edit(request, pk):
             updated.total_days = LeaveRequest._count_working_days(updated.start_date, updated.end_date)
         if updated.leave_type.is_deductible and updated.total_days > balance.remaining_days + leave.total_days:
             updated.is_advance = True
+        elif updated.leave_type.is_deductible:
+            updated.is_advance = False
 
         overlapping = LeaveRequest.objects.filter(
             employee=employee,

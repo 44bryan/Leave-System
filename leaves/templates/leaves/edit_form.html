@@ -82,7 +82,7 @@
                             <option value="{{ emp.id }}"
                                 {% if leave.backup_employee and leave.backup_employee.pk == emp.id %}selected{% endif %}
                                 data-unavailable="{{ emp.unavailable|yesno:'true,false' }}">
-                                {{ emp.name }}{% if emp.unavailable %} (On Leave){% endif %}
+                                {{ emp.name }}{% if emp.dept %} — {{ emp.dept }}{% endif %}{% if emp.unavailable %} (On Leave){% endif %}
                             </option>
                             {% endfor %}
                         </select>
