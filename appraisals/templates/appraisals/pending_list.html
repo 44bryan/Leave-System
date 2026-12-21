@@ -24,7 +24,7 @@
                 </thead>
                 <tbody>
                 {% for record in records %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url action_url_name record.pk %}'">
                     <td>
                         <div class="fw-semibold">{{ record.employee.get_full_name }}</div>
                         <div class="text-muted small">{{ record.employee.position }}</div>
@@ -34,12 +34,7 @@
                     <td class="text-muted small">{{ record.cycle.get_trimester_dates }}</td>
                     <td class="text-muted small">{{ record.updated_at|date:"d M Y" }}</td>
                     <td class="text-end">
-                        <a href="{% url action_url_name record.pk %}" class="btn btn-sm btn-primary">
-                            <i class="bi bi-pencil-square me-1"></i>Fill Comment
-                        </a>
-                        <a href="{% url 'appraisals:detail' record.pk %}" class="btn btn-sm btn-outline-secondary ms-1">
-                            <i class="bi bi-eye"></i>
-                        </a>
+                        <span class="badge bg-warning text-dark" style="font-size:0.72rem;"><i class="bi bi-pencil-square me-1"></i>Fill Comment</span>
                     </td>
                 </tr>
                 {% endfor %}

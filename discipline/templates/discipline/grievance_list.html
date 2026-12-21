@@ -62,7 +62,7 @@
             </thead>
             <tbody>
                 {% for g in grievances %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'discipline:grievance_detail' g.pk %}'">
                     <td style="font-size:.82rem;font-weight:600;color:#0A4D68;">{{ g.grievance_number }}</td>
                     <td>
                         <div style="font-weight:600;font-size:.85rem;">{{ g.employee.get_full_name }}</div>
@@ -78,9 +78,7 @@
                     <td style="font-size:.82rem;">{% if g.assigned_to %}{{ g.assigned_to.get_full_name }}{% else %}—{% endif %}</td>
                     <td style="font-size:.82rem;white-space:nowrap;">{{ g.submitted_at|date:"d M Y" }}</td>
                     <td>
-                        <a href="{% url 'discipline:grievance_detail' g.pk %}" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-eye me-1"></i>{% trans "View" %}
-                        </a>
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>{% trans "View" %}</span>
                     </td>
                 </tr>
                 {% endfor %}

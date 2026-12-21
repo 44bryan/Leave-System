@@ -57,7 +57,7 @@
             </thead>
             <tbody>
                 {% for rev in reversals %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'leaves:detail' rev.leave_request.pk %}'">
                     <td><code>#{{ rev.leave_request.pk }}</code></td>
                     <td>
                         <div class="fw-semibold" style="font-size:.85rem;">{{ rev.leave_request.employee.get_full_name }}</div>
@@ -85,9 +85,7 @@
                     <td style="font-size:.82rem;">{{ rev.reversed_by.get_full_name|default:"—" }}</td>
                     <td style="font-size:.78rem;white-space:nowrap;color:#6b7a8d;">{{ rev.reversed_at|date:"d M Y H:i" }}</td>
                     <td>
-                        <a href="{% url 'leaves:detail' rev.leave_request.pk %}" class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:2px 8px;">
-                            <i class="bi bi-eye"></i>
-                        </a>
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>View</span>
                     </td>
                 </tr>
                 {% endfor %}

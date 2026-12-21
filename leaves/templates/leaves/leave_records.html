@@ -88,22 +88,18 @@
             </thead>
             <tbody>
                 {% for req in leave_requests %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'leaves:detail' req.pk %}'">
                     <td class="text-muted" style="font-size:.78rem;">#{{ req.pk }}</td>
                     <td>
-                        <a href="{% url 'accounts:employee_history' req.employee.pk %}" class="text-decoration-none text-dark">
-                            <div style="font-weight:600;font-size:.875rem;">{{ req.employee.get_full_name }}</div>
-                            <div class="t-secondary">{{ req.employee.employee_id }}</div>
-                        </a>
+                        <div style="font-weight:600;font-size:.875rem;">{{ req.employee.get_full_name }}</div>
+                        <div class="t-secondary">{{ req.employee.employee_id }}</div>
                     </td>
                     <td class="t-sm">{{ req.employee.department|default:"—" }}</td>
                     <td><span class="badge bg-info text-dark">{{ req.leave_type }}</span></td>
                     <td class="t-sm text-nowrap">{{ req.start_date }} → {{ req.end_date }}</td>
                     <td><strong>{{ req.total_days }}d</strong></td>
                     <td>
-                        <a href="{% url 'leaves:detail' req.pk %}" class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-eye"></i>
-                        </a>
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>View</span>
                     </td>
                 </tr>
                 {% empty %}

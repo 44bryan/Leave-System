@@ -51,7 +51,7 @@
             </thead>
             <tbody>
                 {% for p in proposals %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'recognition:detail' p.pk %}'">
                     <td>
                         <div class="fw-semibold" style="font-size:.85rem;">{{ p.employee.get_full_name }}</div>
                         <div style="font-size:.72rem;color:#9ab4c0;">{{ p.employee.employee_id }}</div>
@@ -73,9 +73,7 @@
                     </td>
                     <td style="font-size:.78rem;color:#6b7a8d;white-space:nowrap;">{{ p.created_at|date:"d M Y" }}</td>
                     <td>
-                        <a href="{% url 'recognition:detail' p.pk %}" class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:2px 8px;">
-                            <i class="bi bi-eye"></i>
-                        </a>
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>View</span>
                     </td>
                 </tr>
                 {% endfor %}

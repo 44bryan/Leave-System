@@ -127,7 +127,7 @@
                 </thead>
                 <tbody>
                 {% for record in history %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'appraisals:detail' record.pk %}'">
                     <td class="fw-semibold">{{ record.cycle }}</td>
                     <td class="text-muted small">{{ record.cycle.get_trimester_dates }}</td>
                     <td>
@@ -138,14 +138,13 @@
                         {% endif %}
                     </td>
                     <td><span class="badge bg-success">{{ record.get_status_display }}</span></td>
-                    <td class="text-end">
-                        <a href="{% url 'appraisals:detail' record.pk %}" class="btn btn-sm btn-outline-primary me-1">
-                            <i class="bi bi-eye me-1"></i>View
-                        </a>
+                    <td class="text-end" onclick="event.stopPropagation()">
                         {% if record.cycle.is_distributed %}
                         <a href="{% url 'appraisals:pdf' record.pk %}" class="btn btn-sm btn-primary" target="_blank">
                             <i class="bi bi-file-earmark-pdf me-1"></i>PDF
                         </a>
+                        {% else %}
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>View</span>
                         {% endif %}
                     </td>
                 </tr>

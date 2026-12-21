@@ -31,7 +31,7 @@
                 <tbody>
                 {% for doc in docs %}
                 {% with days=doc.days_until_expiry status=doc.expiry_status %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'accounts:employee_history' doc.employee.pk %}#documents'">
                     <td class="px-4 py-3">
                         <strong>{{ doc.employee.user.get_full_name }}</strong>
                         <div style="font-size:.75rem;color:#6c7a8a;">{{ doc.employee.employee_id }}</div>
@@ -59,10 +59,7 @@
                     </td>
                     <td class="py-3" style="color:#6c7a8a;">{{ doc.expiry_note|default:"—" }}</td>
                     <td class="py-3">
-                        <a href="{% url 'accounts:employee_history' doc.employee.pk %}#documents"
-                           class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">
-                            {% trans "View" %}
-                        </a>
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>{% trans "View" %}</span>
                     </td>
                 </tr>
                 {% endwith %}

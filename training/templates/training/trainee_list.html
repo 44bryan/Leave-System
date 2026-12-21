@@ -92,7 +92,7 @@
         <tbody>
           {% for t in trainees %}
           {% with s=t.status %}
-          <tr>
+          <tr style="cursor:pointer;" onclick="window.location='{% url 'training:trainee_edit' t.pk %}'">
             <td class="text-muted small">{{ forloop.counter }}</td>
             <td>
               <div class="fw-semibold">{{ t.full_name }}</div>
@@ -122,10 +122,7 @@
               {% endif %}
             </td>
             {% if can_edit %}
-            <td class="text-end">
-              <a href="{% url 'training:trainee_edit' t.pk %}" class="btn btn-sm btn-outline-primary me-1">
-                <i class="bi bi-pencil"></i>
-              </a>
+            <td class="text-end" onclick="event.stopPropagation()">
               <form method="post" action="{% url 'training:trainee_delete' t.pk %}" style="display:inline;"
                     onsubmit="return confirm('Remove {{ t.full_name }} from the registry?')">
                 {% csrf_token %}

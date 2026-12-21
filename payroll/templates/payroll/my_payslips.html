@@ -41,10 +41,10 @@
       </thead>
       <tbody>
         {% for slip in payslips %}
-        <tr>
+        <tr style="cursor:pointer;" onclick="window.location='{% url 'payroll:detail' slip.pk %}'">
           <td class="ps-4 fw-semibold">{{ slip.get_period_month_display }} {{ slip.period_year }}</td>
           <td style="font-size:.78rem;color:#6b7a8d;">{{ slip.created_at|date:"d M Y" }}</td>
-          <td>
+          <td onclick="event.stopPropagation()">
             {% if slip.payslip_file %}
             <a href="{{ slip.payslip_file.url }}" target="_blank" class="btn btn-sm" style="background:#0A4D68;color:#fff;font-size:.75rem;">
               <i class="bi bi-file-pdf me-1"></i>{% trans "Download" %}
@@ -54,9 +54,7 @@
             {% endif %}
           </td>
           <td>
-            <a href="{% url 'payroll:detail' slip.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans "Details" %}">
-              <i class="bi bi-eye"></i>
-            </a>
+            <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>View</span>
           </td>
         </tr>
         {% endfor %}

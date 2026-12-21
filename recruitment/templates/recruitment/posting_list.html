@@ -47,9 +47,9 @@
                 </thead>
                 <tbody>
                     {% for job in postings %}
-                    <tr>
+                    <tr style="cursor:pointer;" onclick="window.location='{% url 'recruitment:applicant_list' job.pk %}'">
                         <td style="padding:1rem 1.2rem;">
-                            <a href="{% url 'recruitment:applicant_list' job.pk %}" class="fw-semibold text-decoration-none" style="color:#0A4D68;">{{ job.title }}</a>
+                            <span class="fw-semibold" style="color:#0A4D68;">{{ job.title }}</span>
                             {% if job.location %}<br><small class="text-muted"><i class="bi bi-geo-alt"></i> {{ job.location }}</small>{% endif %}
                         </td>
                         <td class="text-muted">{{ job.department|default:"—" }}</td>
@@ -67,15 +67,10 @@
                             {% if job.deadline %}{{ job.deadline|date:"d M Y" }}{% else %}—{% endif %}
                         </td>
                         <td class="text-center">
-                            <a href="{% url 'recruitment:applicant_list' job.pk %}" class="fw-semibold text-decoration-none" style="color:#0A4D68;">
-                                {{ job.applicant_count }}
-                            </a>
+                            <span class="fw-semibold" style="color:#0A4D68;">{{ job.applicant_count }}</span>
                         </td>
-                        <td>
+                        <td onclick="event.stopPropagation()">
                             <div class="d-flex gap-1 align-items-center">
-                                <a href="{% url 'recruitment:applicant_list' job.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'View Applicants' %}">
-                                    <i class="bi bi-people"></i>
-                                </a>
                                 <div class="dropdown">
                                     <button class="btn btn-sm btn-outline-secondary" type="button"
                                             data-bs-toggle="dropdown" data-bs-boundary="viewport"

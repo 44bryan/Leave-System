@@ -103,7 +103,7 @@
                 </thead>
                 <tbody>
                     {% for prop in proposals %}
-                    <tr style="background:#f0f9ff;">
+                    <tr style="cursor:pointer;background:#f0f9ff;" onclick="window.location='{% url 'discipline:detail' prop.pk %}'">
                         <td style="padding:0;vertical-align:middle;">
                             <div class="disc-severity-bar" style="background:#0A4D68;margin:8px 0 8px 8px;"></div>
                         </td>
@@ -121,9 +121,7 @@
                         <td style="font-size:.82rem;">{% if prop.issued_by %}{{ prop.issued_by.get_full_name|default:prop.issued_by.username }}{% else %}—{% endif %}</td>
                         <td style="white-space:nowrap;font-size:.82rem;">{{ prop.date_issued|date:"d M Y" }}</td>
                         <td>
-                            <a href="{% url 'discipline:detail' prop.pk %}" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-eye me-1"></i>{% trans "Review" %}
-                            </a>
+                            <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>{% trans "Review" %}</span>
                         </td>
                     </tr>
                     {% endfor %}
@@ -251,7 +249,7 @@
                 </thead>
                 <tbody>
                     {% for record in records %}
-                    <tr>
+                    <tr style="cursor:pointer;" onclick="window.location='{% url 'discipline:detail' record.pk %}'">
                         <!-- Severity colour strip -->
                         <td style="padding:0;vertical-align:middle;">
                             <div class="disc-severity-bar"
@@ -266,15 +264,8 @@
                         </td>
                         <td style="font-size:.78rem;font-weight:600;color:#0A4D68;white-space:nowrap;">{{ record.case_number }}</td>
                         <td>
-                            {% if is_privileged or request.user.is_superuser %}
-                            <a href="{% url 'accounts:employee_history' record.employee.pk %}" class="text-decoration-none text-dark">
-                                <div style="font-weight:600;">{{ record.employee.get_full_name }}</div>
-                                <div style="font-size:.72rem;color:#9ab4c0;">{{ record.employee.employee_id }}</div>
-                            </a>
-                            {% else %}
                             <div style="font-weight:600;">{{ record.employee.get_full_name }}</div>
                             <div style="font-size:.72rem;color:#9ab4c0;">{{ record.employee.employee_id }}</div>
-                            {% endif %}
                         </td>
                         <td>
                             {% if record.action_type == 'verbal_warning' %}
@@ -333,9 +324,7 @@
                             {% endwith %}
                         </td>
                         <td>
-                            <a href="{% url 'discipline:detail' record.pk %}" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-eye me-1"></i>{% trans "View" %}
-                            </a>
+                            <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>{% trans "View" %}</span>
                         </td>
                     </tr>
                     {% endfor %}

@@ -174,7 +174,7 @@
             </thead>
             <tbody>
                 {% for c in contracts %}
-                <tr {% if c.days_remaining is not None and c.days_remaining <= 30 and c.status == 'active' %}style="background:#fff5f5;"{% elif c.days_remaining is not None and c.days_remaining <= 60 and c.status == 'active' %}style="background:#fffbeb;"{% endif %}>
+                <tr style="cursor:pointer;{% if c.days_remaining is not None and c.days_remaining <= 30 and c.status == 'active' %}background:#fff5f5;{% elif c.days_remaining is not None and c.days_remaining <= 60 and c.status == 'active' %}background:#fffbeb;{% endif %}" onclick="window.location='{% url 'contracts:detail' c.pk %}'">
                     <!-- Urgency strip -->
                     <td style="padding:0;width:4px;">
                         <div style="width:4px;height:100%;min-height:44px;background:
@@ -188,10 +188,8 @@
                         </div>
                     </td>
                     <td>
-                        <a href="{% url 'accounts:employee_history' c.employee.pk %}" class="text-decoration-none">
-                            <div style="font-weight:600;color:#0d1b2a;">{{ c.employee.get_full_name }}</div>
-                            <div style="font-size:.72rem;color:#9ab4c0;">{{ c.employee.employee_id }}{% if c.employee.position %} · {{ c.employee.position|truncatechars:20 }}{% endif %}</div>
-                        </a>
+                        <div style="font-weight:600;color:#0d1b2a;">{{ c.employee.get_full_name }}</div>
+                        <div style="font-size:.72rem;color:#9ab4c0;">{{ c.employee.employee_id }}{% if c.employee.position %} · {{ c.employee.position|truncatechars:20 }}{% endif %}</div>
                     </td>
                     <td style="font-size:.82rem;">{{ c.employee.department|default:"—" }}</td>
                     <td>
@@ -254,11 +252,7 @@
                         {% endwith %}
                     </td>
                     <td>
-                        <div class="d-flex gap-1">
-                        <a href="{% url 'contracts:detail' c.pk %}" class="btn btn-sm btn-outline-secondary" style="white-space:nowrap;">
-                            <i class="bi bi-eye me-1"></i>{% trans "View" %}
-                        </a>
-                        </div>
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-eye me-1"></i>{% trans "View" %}</span>
                     </td>
                 </tr>
                 {% endfor %}
