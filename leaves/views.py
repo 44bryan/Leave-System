@@ -2438,7 +2438,13 @@ def seek_consultation(request, leave_pk):
     import json as _json
     existing = LeaveConsultation.objects.filter(leave_request=leave, requested_by=employee)
     candidates_json = _json.dumps([
-        {'id': e.pk, 'name': e.get_full_name(), 'role': e.get_role_display()}
+        {
+            'id': e.pk,
+            'label': f"{e.get_full_name()} — {e.get_role_display()}",
+            'name': e.get_full_name(),
+            'emp_id': getattr(e, 'employee_id', '') or '',
+            'dept': str(e.department) if e.department else '',
+        }
         for e in candidates
     ])
     return render(request, 'leaves/seek_consultation.html', {
