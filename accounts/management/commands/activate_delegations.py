@@ -2,8 +2,8 @@
 Daily cron command: activate and deactivate leave delegations automatically.
 
 Run at midnight (or early morning) so that:
-- When a leave starts today → backup employee gains the acting_role
-- When a leave ended → backup employee's acting_role is cleared
+- When a leave starts today -> backup employee gains the acting_role
+- When a leave ended -> backup employee's acting_role is cleared
 
 Cron: 0 0 * * * (midnight daily)
 """
@@ -11,14 +11,15 @@ from datetime import date
 
 from django.core.management.base import BaseCommand
 
-from leaves.models import LeaveApplication
+from leaves.models import LeaveRequest
 from notifications.utils import notify
 
 
 # Roles that are delegated to the backup
 DELEGATABLE_ROLES = {
-    'unit_head', 'manager', 'hr',
-    'admin_director', 'finance_director', 'medical_director', 'ceo',
+    'unit_head', 'manager', 'hr', 'nurse_superintendent',
+    'admin_director', 'finance_director', 'medical_director',
+    'deputy_admin_director', 'ceo',
 }
 
 
@@ -30,12 +31,12 @@ class Command(BaseCommand):
         activated = 0
         deactivated = 0
 
-        # ── 1. Activate: approved leaves that start today and have a backup ──
-        starting = LeaveApplication.objects.filter(
+        # -- 1. Activate: approved leaves that start today and have a backup --
+        starting = LeaveRequest.objects.filter(
             status='approved',
             start_date=today,
             backup_employee__isnull=False,
-        ).select_related('employee__user', 'backup_employee__user')
+        ).select_related('employee', 'backup_employee')
 
         for leave in starting:
             original = leave.employee
@@ -43,6 +44,10 @@ class Command(BaseCommand):
 
             if original.role not in DELEGATABLE_ROLES:
                 continue  # no delegation for regular employees
+
+            # Don't overwrite if backup already has an acting role
+            if backup.acting_role:
+                continue
 
             backup.acting_role = original.role
             backup.acting_for = original
@@ -79,12 +84,12 @@ class Command(BaseCommand):
                 f'  Activated: {backup.get_full_name()} acting as {original.role} for {original.get_full_name()}'
             )
 
-        # ── 2. Deactivate: backup employees whose acting_until is yesterday or earlier ──
+        # -- 2. Deactivate: backup employees whose acting_until is yesterday or earlier --
         from accounts.models import Employee
         expired = Employee.objects.filter(
             acting_role__gt='',           # has an acting role
             acting_until__lt=today,       # period has ended
-        ).select_related('user', 'acting_for__user')
+        ).select_related('user', 'acting_for')
 
         for emp in expired:
             original = emp.acting_for

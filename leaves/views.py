@@ -196,10 +196,14 @@ def _notify_backup_confirmed(leave):
 
     # Grant acting role — only for meaningful roles that carry approval permissions
     ACTING_ROLES = {'manager', 'unit_head', 'nurse_superintendent', 'hr',
-                    'admin_director', 'finance_director', 'medical_director', 'ceo'}
+                    'admin_director', 'finance_director', 'medical_director', 'ceo',
+                    'deputy_admin_director'}
     if absent.role in ACTING_ROLES and not backup.acting_role:
         backup.acting_role = absent.role
-        backup.save(update_fields=['acting_role'])
+        backup.acting_for = absent
+        backup.acting_since = leave.start_date
+        backup.acting_until = leave.end_date
+        backup.save(update_fields=['acting_role', 'acting_for', 'acting_since', 'acting_until'])
 
     notify(
         backup.user,
