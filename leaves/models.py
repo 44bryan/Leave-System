@@ -65,8 +65,8 @@ class LeaveRequest(models.Model):
         (STATUS_UNIT_HEAD_APPROVED, 'Pending Manager Approval'),
         (STATUS_MANAGER_APPROVED, 'Pending HR Approval'),
         (STATUS_NURSE_SUPT_APPROVED, 'Pending HR Approval'),
-        (STATUS_HR_APPROVED, 'Pending Deputy Director Approval'),
-        (STATUS_DEPUTY_APPROVED, 'Pending Director Approval'),
+        (STATUS_HR_APPROVED, 'Pending Director Approval'),
+        (STATUS_DEPUTY_APPROVED, 'Deputy Approved (legacy)'),
         (STATUS_APPROVED, 'Approved'),
         (STATUS_REJECTED_UNIT_HEAD, 'Rejected by Unit Head'),
         (STATUS_REJECTED_MANAGER, 'Rejected by Manager'),
@@ -208,8 +208,6 @@ class LeaveRequest(models.Model):
         if self.status == self.STATUS_MANAGER_APPROVED and getattr(self.employee, 'requires_nurse_supt', False):
             return 'Pending Nurse Superintendent Approval'
         if self.status == self.STATUS_HR_APPROVED:
-            if self.requires_deputy_approval():
-                return 'Pending Deputy Director Approval'
             return 'Pending Director Approval'
         return self.get_status_display()
 

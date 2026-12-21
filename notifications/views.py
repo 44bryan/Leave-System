@@ -223,22 +223,10 @@ def my_tasks(request):
         ).select_related('employee__user', 'leave_type').distinct():
             tasks.append(_leave_task(lr, 'HR Approval', 'leaves:hr_action'))
 
-    # Deputy pending
-    if emp.is_deputy_admin_director() or request.user.is_superuser:
-        from leaves.models import DeputyExemption
-        deputy_qs = LeaveRequest.objects.filter(
-            status=LeaveRequest.STATUS_HR_APPROVED
-        ).exclude(
-            Q(employee__role__in=('admin_director', 'medical_director')) | Q(employee__reports_to_ceo=True)
-        ).select_related('employee__user', 'leave_type')
-        for lr in deputy_qs:
-            if not DeputyExemption.is_exempt(lr.employee):
-                tasks.append(_leave_task(lr, 'Deputy Director Approval', 'leaves:deputy_action'))
-
     # Director pending
     if emp.role in ('admin_director', 'finance_director') or emp.acting_role in ('admin_director', 'finance_director') or request.user.is_superuser:
         for lr in LeaveRequest.objects.filter(
-            Q(status=LeaveRequest.STATUS_HR_APPROVED) | Q(status=LeaveRequest.STATUS_DEPUTY_APPROVED)
+            status=LeaveRequest.STATUS_HR_APPROVED
         ).exclude(
             Q(employee__role__in=('admin_director', 'medical_director')) | Q(employee__reports_to_ceo=True)
         ).select_related('employee__user', 'leave_type'):

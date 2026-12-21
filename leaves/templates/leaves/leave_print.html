@@ -387,20 +387,6 @@
             </div>
             {% endif %}
 
-            {% if leave.deputy_action_by %}
-            <div class="sig-block">
-                <div class="sig-label">{% trans "Deputy Administrative Director" %}</div>
-                {% if leave.deputy_sig_b64 %}
-                <div class="sig-img"><img src="{{ leave.deputy_sig_b64 }}" alt="signature"></div>
-                {% endif %}
-                <div class="sig-line">
-                    <div class="sig-name">{{ leave.deputy_action_by.get_full_name }}</div>
-                    <div class="sig-title">{% if leave.deputy_is_delegated %}{% trans "Acting Administrative Director" %}{% else %}{% trans "Deputy Administrative Director" %}{% endif %}</div>
-                    <div class="sig-date">{{ leave.deputy_action_date|date:"d M Y" }}</div>
-                </div>
-            </div>
-            {% endif %}
-
             {% if leave.director_action_by %}
             <div class="sig-block">
                 <div class="sig-label">{% trans "Administration Director" %}</div>
