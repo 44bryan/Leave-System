@@ -6,22 +6,54 @@
 {% block nav_notifications %}active{% endblock %}
 
 {% block topbar_actions %}
-<div class="d-flex gap-2">
+<div class="d-flex gap-2 align-items-center">
     <a href="{% url 'notifications:my_tasks' %}" class="btn btn-outline-primary btn-sm">
-        <i class="bi bi-list-task me-1"></i> <span class="d-none d-sm-inline">{% trans "My Tasks" %}</span>
+        <i class="bi bi-list-task me-1"></i><span class="d-none d-sm-inline">{% trans "My Tasks" %}</span>
     </a>
-    <form method="post" action="{% url 'notifications:mark_all_read' %}" class="d-inline">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-check2-all me-1"></i> <span class="d-none d-sm-inline">{% trans "Mark All Read" %}</span>
+    <a href="{% url 'notifications:preferences' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Preferences' %}">
+        <i class="bi bi-gear"></i>
+    </a>
+    <!-- Overflow menu -->
+    <div class="dropdown">
+        <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" style="padding:4px 8px;">
+            <i class="bi bi-three-dots-vertical"></i>
         </button>
-    </form>
+        <ul class="dropdown-menu dropdown-menu-end" style="font-size:0.85rem;">
+            <li>
+                <form method="post" action="{% url 'notifications:mark_all_read' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item"><i class="bi bi-check2-all me-2"></i>{% trans "Mark All Read" %}</button>
+                </form>
+            </li>
+            {% if tab != 'archived' %}
+            <li>
+                <form method="post" action="{% url 'notifications:archive_all_read' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item"><i class="bi bi-archive me-2"></i>{% trans "Archive All Read" %}</button>
+                </form>
+            </li>
+            {% else %}
+            <li>
+                <form method="post" action="{% url 'notifications:delete_archived' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item text-danger" onclick="return confirm('Delete archived notifications older than 30 days?')"><i class="bi bi-trash me-2"></i>{% trans "Delete Old (30d+)" %}</button>
+                </form>
+            </li>
+            <li>
+                <form method="post" action="{% url 'notifications:delete_all_archived' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item text-danger" onclick="return confirm('Delete ALL archived notifications? This cannot be undone.')"><i class="bi bi-trash-fill me-2"></i>{% trans "Delete All Archived" %}</button>
+                </form>
+            </li>
+            {% endif %}
+        </ul>
+    </div>
 </div>
 {% endblock %}
 
 {% block content %}
 <div class="row g-4">
-    <!-- Sidebar filters -->
+    <!-- Sidebar filters (desktop) -->
     <div class="col-lg-3 d-none d-lg-block">
         <div class="card animate-in" style="border-radius:14px;position:sticky;top:90px;">
             <div class="card-body p-3">
@@ -53,59 +85,17 @@
                 </a>
                 {% endfor %}
                 {% if current_module %}<a href="?tab={{ tab }}" class="d-block text-center mt-2" style="font-size:0.75rem;color:#2db4c3;">{% trans "Clear filter" %}</a>{% endif %}
-
-                <hr style="margin:12px 0;border-color:#e8edf2;">
-                {% if tab == 'archived' %}
-                <form method="post" action="{% url 'notifications:delete_archived' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-outline-danger w-100" style="font-size:0.78rem;" onclick="return confirm('Delete archived notifications older than 30 days?')"><i class="bi bi-trash me-1"></i> {% trans "Delete Old (30d+)" %}</button>
-                </form>
-                <form method="post" action="{% url 'notifications:delete_all_archived' %}" class="mt-2">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-outline-danger w-100" style="font-size:0.78rem;" onclick="return confirm('Delete ALL archived notifications? This cannot be undone.')"><i class="bi bi-trash-fill me-1"></i> {% trans "Delete All Archived" %}</button>
-                </form>
-                {% else %}
-                <form method="post" action="{% url 'notifications:archive_all_read' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100" style="font-size:0.78rem;"><i class="bi bi-archive me-1"></i> {% trans "Archive All Read" %}</button>
-                </form>
-                {% endif %}
-                <a href="{% url 'notifications:preferences' %}" class="btn btn-sm btn-outline-primary w-100 mt-2" style="font-size:0.78rem;"><i class="bi bi-gear me-1"></i> {% trans "Preferences" %}</a>
             </div>
         </div>
     </div>
 
     <!-- Mobile tab bar -->
     <div class="col-12 d-lg-none">
-        <div class="d-flex gap-2 overflow-auto pb-2">
-            <a href="?tab=all" class="btn btn-sm {% if tab == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "All" %} ({{ tab_counts.all }})</a>
-            <a href="?tab=unread" class="btn btn-sm {% if tab == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "Unread" %} {% if tab_counts.unread > 0 %}({{ tab_counts.unread }}){% endif %}</a>
-            <a href="?tab=action" class="btn btn-sm {% if tab == 'action' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "Action" %} {% if tab_counts.action > 0 %}({{ tab_counts.action }}){% endif %}</a>
-            <a href="?tab=archived" class="btn btn-sm {% if tab == 'archived' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.8rem;">{% trans "Archived" %} {% if tab_counts.archived > 0 %}({{ tab_counts.archived }}){% endif %}</a>
-            <a href="{% url 'notifications:my_tasks' %}" class="btn btn-sm btn-outline-primary" style="white-space:nowrap;font-size:0.8rem;"><i class="bi bi-list-task me-1"></i>{% trans "Tasks" %}</a>
-        </div>
-        <!-- Mobile action buttons -->
-        <div class="d-flex gap-2 mt-2 flex-wrap">
-            {% if tab != 'archived' %}
-            <form method="post" action="{% url 'notifications:mark_all_read' %}" class="d-inline">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-secondary" style="font-size:0.75rem;"><i class="bi bi-check2-all me-1"></i>{% trans "Mark All Read" %}</button>
-            </form>
-            <form method="post" action="{% url 'notifications:archive_all_read' %}" class="d-inline">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-secondary" style="font-size:0.75rem;"><i class="bi bi-archive me-1"></i>{% trans "Archive Read" %}</button>
-            </form>
-            {% else %}
-            <form method="post" action="{% url 'notifications:delete_archived' %}" class="d-inline">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-danger" style="font-size:0.75rem;" onclick="return confirm('Delete archived notifications older than 30 days?')"><i class="bi bi-trash me-1"></i>{% trans "Delete Old (30d+)" %}</button>
-            </form>
-            <form method="post" action="{% url 'notifications:delete_all_archived' %}" class="d-inline">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-danger" style="font-size:0.75rem;" onclick="return confirm('Delete ALL archived notifications? This cannot be undone.')"><i class="bi bi-trash-fill me-1"></i>{% trans "Delete All Archived" %}</button>
-            </form>
-            {% endif %}
-            <a href="{% url 'notifications:preferences' %}" class="btn btn-sm btn-outline-primary" style="font-size:0.75rem;"><i class="bi bi-gear me-1"></i>{% trans "Preferences" %}</a>
+        <div class="d-flex gap-1 overflow-auto pb-1" style="scrollbar-width:none;-ms-overflow-style:none;">
+            <a href="?tab=all" class="btn btn-sm {% if tab == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.78rem;padding:4px 10px;border-radius:20px;">{% trans "All" %} <span class="opacity-75">{{ tab_counts.all }}</span></a>
+            <a href="?tab=unread" class="btn btn-sm {% if tab == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.78rem;padding:4px 10px;border-radius:20px;">{% trans "Unread" %} {% if tab_counts.unread > 0 %}<span class="badge bg-danger" style="font-size:0.6rem;padding:2px 5px;">{{ tab_counts.unread }}</span>{% endif %}</a>
+            <a href="?tab=action" class="btn btn-sm {% if tab == 'action' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.78rem;padding:4px 10px;border-radius:20px;">{% trans "Action" %} {% if tab_counts.action > 0 %}<span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.6rem;padding:2px 5px;">{{ tab_counts.action }}</span>{% endif %}</a>
+            <a href="?tab=archived" class="btn btn-sm {% if tab == 'archived' %}btn-primary{% else %}btn-outline-secondary{% endif %}" style="white-space:nowrap;font-size:0.78rem;padding:4px 10px;border-radius:20px;">{% trans "Archived" %}</a>
         </div>
     </div>
 
