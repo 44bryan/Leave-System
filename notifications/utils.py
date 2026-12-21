@@ -48,6 +48,10 @@ def notify(recipient_user, title, message, notification_type='system', url='',
     if action_required is None:
         action_required = notification_type in _ACTION_TYPES
 
+    # Only allow local URLs (prevent open redirect / phishing)
+    if url and not url.startswith('/'):
+        url = ''
+
     notif = Notification.objects.create(
         recipient=recipient_user,
         title=title,
