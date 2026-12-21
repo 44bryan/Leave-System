@@ -108,6 +108,20 @@ def mark_read(request, pk):
         if url != notif.url:
             notif.url = url
     notif.save()
+
+    # Informational notifications (backup selected, acting role, birthday, etc.)
+    # show the notification detail page so the user reads the message.
+    # Only action-required notifications (approvals, reviews) redirect to the action page.
+    INFO_TYPES = {
+        'leave_approved', 'leave_rejected', 'leave_cancelled',
+        'leave_hr_approved', 'leave_manager_approved',
+        'birthday', 'system', 'contract_issued', 'contract_renewed',
+        'contract_terminated', 'contract_expiry', 'account_activated',
+        'recognition', 'payslip', 'announcement', 'medical_leave',
+    }
+    if notif.notification_type in INFO_TYPES and not notif.action_required:
+        return redirect('notifications:detail', pk=notif.pk)
+
     if url:
         try:
             from django.urls import resolve
@@ -115,7 +129,7 @@ def mark_read(request, pk):
             return redirect(url)
         except Exception:
             pass
-    return redirect('notifications:list')
+    return redirect('notifications:detail', pk=notif.pk)
 
 
 @login_required

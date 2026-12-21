@@ -62,9 +62,13 @@
             {{ notif.created_at|date:"l, d F Y" }} {% trans "at" %} {{ notif.created_at|time:"H:i" }}
             <span class="ms-2 text-muted">({% blocktrans with when=notif.created_at|timesince %}{{ when }} ago{% endblocktrans %})</span>
         </div>
-        {% if notif.url %}
+        {% if notif.url and notif.action_required and not notif.action_completed %}
         <a href="{{ notif.url }}" class="btn btn-primary btn-sm">
-            <i class="bi bi-box-arrow-up-right me-1"></i>{% trans "View Related Page" %}
+            <i class="bi bi-box-arrow-up-right me-1"></i>{% trans "Take Action" %}
+        </a>
+        {% elif notif.url %}
+        <a href="{{ notif.url }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i>{% trans "View Details" %}
         </a>
         {% endif %}
     </div>

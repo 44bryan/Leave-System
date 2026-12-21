@@ -180,8 +180,8 @@ def _notify_backup_selected(leave):
         f'for {leave.total_days} day(s) ({leave.start_date} to {leave.end_date}) '
         f'and selected you as their backup. The request is pending approval — '
         f'you will be notified again once it is confirmed.',
-        notification_type='leave_submitted',
-        url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
+        notification_type='system',
+        url='',
     )
 
 
@@ -212,8 +212,8 @@ def _notify_backup_confirmed(leave):
         f'({leave.start_date} to {leave.end_date}, {leave.total_days} day(s)) '
         f'has been fully approved. You are their designated backup and will have '
         f'their system permissions until they return.',
-        notification_type='leave_approved',
-        url=reverse('leaves:detail', kwargs={'pk': leave.pk}),
+        notification_type='system',
+        url='',
     )
 
 
