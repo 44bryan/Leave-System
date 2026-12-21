@@ -31,7 +31,7 @@
             </thead>
             <tbody>
                 {% for sl in leaves %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'medical_leave:detail' sl.pk %}'">
                     <td class="text-muted small">MSL-{{ sl.pk|stringformat:"04d" }}</td>
                     <td>
                         <div class="fw-semibold">{{ sl.employee.get_full_name }}</div>
@@ -43,10 +43,7 @@
                     <td>
                         <span class="badge bg-{{ sl.get_status_badge }}">{{ sl.get_status_display }}</span>
                     </td>
-                    <td>
-                        <a href="{% url 'medical_leave:detail' sl.pk %}" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-eye"></i>
-                        </a>
+                    <td onclick="event.stopPropagation()">
                         <a href="{% url 'medical_leave:print' sl.pk %}" class="btn btn-sm btn-outline-secondary" target="_blank">
                             <i class="bi bi-printer"></i>
                         </a>

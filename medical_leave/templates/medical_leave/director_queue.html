@@ -32,7 +32,7 @@
             </thead>
             <tbody>
                 {% for sl in leaves %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'medical_leave:director_endorse' sl.pk %}'">
                     <td class="text-muted small">MSL-{{ sl.pk|stringformat:"04d" }}</td>
                     <td>
                         <div class="fw-semibold">{{ sl.employee.get_full_name }}</div>
@@ -44,9 +44,7 @@
                     <td class="t-sm">{{ sl.hr_action_by.get_full_name|default:"—" }}</td>
                     <td class="t-sm">{{ sl.hr_action_date|date:"d M Y"|default:"—" }}</td>
                     <td>
-                        <a href="{% url 'medical_leave:director_endorse' sl.pk %}" class="btn btn-sm btn-primary fw-semibold">
-                            <i class="bi bi-shield-check me-1"></i>Accept
-                        </a>
+                        <span class="badge bg-primary" style="font-size:0.72rem;"><i class="bi bi-shield-check me-1"></i>Accept</span>
                     </td>
                 </tr>
                 {% empty %}

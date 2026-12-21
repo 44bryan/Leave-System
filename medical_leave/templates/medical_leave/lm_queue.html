@@ -31,7 +31,7 @@
             </thead>
             <tbody>
                 {% for sl in leaves %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'medical_leave:lm_endorse' sl.pk %}'">
                     <td class="text-muted small">MSL-{{ sl.pk|stringformat:"04d" }}</td>
                     <td>
                         <div class="fw-semibold">{{ sl.employee.get_full_name }}</div>
@@ -42,9 +42,7 @@
                     <td class="t-sm text-nowrap">{{ sl.start_date }} → {{ sl.end_date }}</td>
                     <td><strong>{{ sl.days_count }}d</strong></td>
                     <td>
-                        <a href="{% url 'medical_leave:lm_endorse' sl.pk %}" class="btn btn-sm btn-warning fw-semibold">
-                            <i class="bi bi-pen me-1"></i>Endorse
-                        </a>
+                        <span class="badge bg-warning text-dark" style="font-size:0.72rem;"><i class="bi bi-pen me-1"></i>Endorse</span>
                     </td>
                 </tr>
                 {% empty %}
