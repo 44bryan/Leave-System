@@ -11,7 +11,7 @@ TRAINING_COORDINATOR_PKS = {32, 50}  # Amogo Fouda Marie Charlotte, Nkoa Onana N
 
 
 def _can_access(request):
-    """Training coordinators, HR, managers, directors, CEO, and superusers."""
+    """Training coordinators, HR, Admin Director, Deputy AD, CEO, Medical Director, superusers."""
     if request.user.is_superuser:
         return True
     emp = getattr(request.user, 'employee', None)
@@ -19,18 +19,18 @@ def _can_access(request):
         return False
     if emp.pk in TRAINING_COORDINATOR_PKS:
         return True
-    return (emp.is_hr() or emp.is_manager() or emp.is_director() or
-            emp.is_ceo() or emp.role == 'admin_director')
+    return (emp.is_hr() or emp.is_ceo() or emp.is_medical_director() or
+            emp.role in ('admin_director', 'deputy_admin_director'))
 
 
 def _can_edit(request):
-    """Only training coordinators, HR, and superusers can add/edit/delete."""
+    """Only training coordinators can add/edit/delete."""
     if request.user.is_superuser:
         return True
     emp = getattr(request.user, 'employee', None)
     if not emp:
         return False
-    return emp.pk in TRAINING_COORDINATOR_PKS or emp.is_hr()
+    return emp.pk in TRAINING_COORDINATOR_PKS
 
 
 @login_required

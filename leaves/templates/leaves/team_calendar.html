@@ -3,6 +3,7 @@
 
 {% block title %}Team Leave Calendar — {{ month_name }} {{ year }}{% endblock %}
 {% block page_title %}Team Leave Calendar{% endblock %}
+{% block page_subtitle %}{{ month_name }} {{ year }}{% endblock %}
 {% block nav_leaves %}active{% endblock %}
 
 {% block extra_css %}
@@ -12,10 +13,8 @@
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
         max-width: 100%;
-        /* Fade hint on the right edge when content overflows */
         position: relative;
     }
-    /* subtle right-edge shadow to signal scroll availability */
     .cal-wrap::after {
         content: '';
         position: absolute; top: 0; right: 0;
@@ -31,25 +30,23 @@
         border-collapse: separate;
         border-spacing: 0;
         table-layout: fixed;
-        width: 100%;
-        min-width: 500px;
+        width: max-content;
+        min-width: 100%;
     }
 
     /* Sticky column: employee name */
     .cal-name-th, .cal-name-td {
         position: sticky; left: 0; z-index: 3;
         background: #fff;
-        width: 155px; min-width: 155px;
-        padding: 7px 12px;
-        border-right: 2px solid #cde8ef;
+        width: 160px; min-width: 160px;
+        padding: 8px 14px;
+        border-right: 2px solid #e0edf2;
         white-space: nowrap;
     }
-    /* Sticky header row + sticky first column → needs highest z-index */
     .cal-name-th {
         z-index: 6;
-        background: #f0f9ff;
+        background: #f7fafc;
         vertical-align: bottom;
-        /* also sticky vertically (header row) */
         top: 0;
     }
 
@@ -58,43 +55,44 @@
         position: sticky; top: 0; z-index: 5;
     }
 
-    /* Day header — compact */
+    /* Day header */
     .cal-day-th {
-        min-width: 24px;
+        width: 36px; min-width: 36px;
         text-align: center;
-        padding: 5px 1px 4px;
-        background: #f0f9ff;
-        border-bottom: 2px solid #cde8ef;
-        border-right: 1px solid #e8f0f5;
+        padding: 6px 2px 5px;
+        background: #f7fafc;
+        border-bottom: 2px solid #e0edf2;
+        border-right: 1px solid #edf2f7;
     }
     .cal-day-th .dow {
-        display: block; font-size: .52rem; font-weight: 700;
+        display: block; font-size: .58rem; font-weight: 700;
         color: #9ab4c0; text-transform: uppercase; letter-spacing: .03em;
     }
     .cal-day-th .dnum {
-        display: block; font-size: .68rem; font-weight: 700; color: #6b7a8d; margin-top: 1px;
+        display: block; font-size: .74rem; font-weight: 700; color: #4a6b7c; margin-top: 2px;
     }
+    .cal-day-th.weekend { background: #f9fafb; }
     .cal-day-th.weekend .dow, .cal-day-th.weekend .dnum { color: #c9adb5; }
     .cal-day-th.is-today { background: #d0eff5; }
     .cal-day-th.is-today .dow, .cal-day-th.is-today .dnum { color: #0A4D68; }
 
     /* Employee name + dept */
     .emp-name {
-        font-size: .8rem; font-weight: 600; color: #0d1b2a;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 131px;
+        font-size: .82rem; font-weight: 600; color: #0d1b2a;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 136px;
     }
     .emp-dept {
-        font-size: .62rem; color: #9ab4c0;
+        font-size: .66rem; color: #9ab4c0;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;
     }
 
     /* Day cells */
     .cal-cell {
-        min-width: 24px; height: 34px;
+        width: 36px; min-width: 36px; height: 38px;
         text-align: center; vertical-align: middle;
         border-right: 1px solid #f0f4f8;
         border-bottom: 1px solid #f0f4f8;
-        padding: 3px 2px;
+        padding: 4px 3px;
     }
     .cal-cell.weekend { background: #fafbfc; }
     .cal-cell.is-today-col { background: #f0faff; }
@@ -102,8 +100,8 @@
     /* Leave dot */
     .leave-block {
         display: block;
-        width: 22px; height: 22px;
-        border-radius: 5px;
+        width: 26px; height: 26px;
+        border-radius: 6px;
         margin: 0 auto;
         position: relative;
         cursor: default;
@@ -114,8 +112,8 @@
         position: absolute;
         bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%);
         background: #0d1b2a; color: #fff;
-        font-size: .68rem; font-weight: 600;
-        border-radius: 5px; padding: 4px 8px;
+        font-size: .7rem; font-weight: 600;
+        border-radius: 5px; padding: 4px 10px;
         white-space: nowrap; z-index: 300; pointer-events: none;
         opacity: 0; transition: opacity .15s;
     }
@@ -137,21 +135,21 @@
     /* ── List view (mobile-friendly alternative) ──────────────────── */
     .cal-list { display: none; }
     .cal-list-row {
-        display: flex; align-items: flex-start; gap: 12px;
-        padding: 10px 16px; border-bottom: 1px solid #f0f4f8;
+        display: flex; align-items: flex-start; gap: 14px;
+        padding: 12px 16px; border-bottom: 1px solid #f0f4f8;
     }
     .cal-list-row:last-child { border-bottom: none; }
-    .cal-list-name { flex: 0 0 130px; }
-    .cal-list-name .emp-name { max-width: 120px; }
+    .cal-list-name { flex: 0 0 140px; }
+    .cal-list-name .emp-name { max-width: 130px; }
     .cal-list-leaves { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center; }
     .cal-list-pill {
         display: inline-flex; align-items: center; gap: 5px;
-        padding: 3px 9px; border-radius: 20px;
-        font-size: .72rem; font-weight: 600; color: #0d1b2a;
+        padding: 4px 10px; border-radius: 20px;
+        font-size: .74rem; font-weight: 600; color: #0d1b2a;
         border: 1.5px solid;
     }
     .cal-list-none {
-        font-size: .75rem; color: #c4d0da; font-style: italic;
+        font-size: .78rem; color: #c4d0da; font-style: italic;
     }
 
     /* ── View toggle button ───────────────────────────────────────── */
@@ -168,32 +166,33 @@
     }
 
     /* ── Legend ───────────────────────────────────────────────────── */
-    .legend-item { display: flex; align-items: center; gap: 5px; font-size: .76rem; color: #4a6b7c; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; font-size: .76rem; color: #4a6b7c; }
     .legend-dot  { width: 13px; height: 13px; border-radius: 4px; flex-shrink: 0; }
 
     /* ── Month nav buttons ────────────────────────────────────────── */
     .cal-nav-btn {
-        height: 34px; padding: 0 14px;
-        border: 1.5px solid #cde8ef; border-radius: 9px;
+        height: 36px; padding: 0 16px;
+        border: 1.5px solid #e0edf2; border-radius: 10px;
         background: white; color: #0A4D68;
-        font-weight: 600; font-size: .82rem;
+        font-weight: 600; font-size: .84rem;
         cursor: pointer; transition: all .15s;
         text-decoration: none;
-        display: inline-flex; align-items: center; gap: 5px;
+        display: inline-flex; align-items: center; gap: 6px;
     }
     .cal-nav-btn:hover { background: #e0f5f8; border-color: #2db4c3; color: #0A4D68; }
-    .cal-month-label { font-size: 1rem; font-weight: 800; color: #0A4D68; white-space: nowrap; }
+    .cal-month-label { font-size: 1.1rem; font-weight: 800; color: #0A4D68; white-space: nowrap; }
 
     /* ── Responsive breakpoints ──────────────────────────────────── */
     @media (max-width: 768px) {
-        .cal-name-th, .cal-name-td { width: 105px; min-width: 105px; padding: 5px 8px; }
-        .emp-name { font-size: .72rem; max-width: 85px; }
+        .cal-name-th, .cal-name-td { width: 110px; min-width: 110px; padding: 5px 8px; }
+        .emp-name { font-size: .74rem; max-width: 90px; }
         .emp-dept { display: none; }
-        .cal-day-th, .cal-cell { min-width: 20px; }
-        .leave-block { width: 16px; height: 16px; border-radius: 3px; }
+        .cal-day-th, .cal-cell { min-width: 26px; width: 26px; }
+        .leave-block { width: 18px; height: 18px; border-radius: 4px; }
+        .cal-nav-btn { padding: 0 10px; font-size: .78rem; height: 32px; }
+        .cal-month-label { font-size: .95rem; }
     }
 
-    /* On very small phones, default to list view */
     @media (max-width: 480px) {
         .cal-grid-section { display: none; }
         .cal-list { display: block; }
@@ -210,7 +209,7 @@
         {% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
     </select>
     <select name="dept" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
-        <option value="">All Departments</option>
+        <option value="">{% trans "All Departments" %}</option>
         {% for d in departments %}<option value="{{ d.pk }}" {% if d.pk|stringformat:"s" == dept_filter %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
     </select>
     <input type="hidden" name="month" value="{{ month }}">
@@ -227,60 +226,52 @@
     {% endfor %}
 {% endif %}
 
-<!-- Navigation + legend -->
-<div class="card mb-4">
-    <div class="card-body py-3">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <a href="?year={{ prev_year }}&month={{ prev_month }}&dept={{ dept_filter }}" class="cal-nav-btn">
-                    <i class="bi bi-chevron-left"></i> Prev
-                </a>
-                <span class="cal-month-label">{{ month_name }} {{ year }}</span>
-                <a href="?year={{ next_year }}&month={{ next_month }}&dept={{ dept_filter }}" class="cal-nav-btn">
-                    Next <i class="bi bi-chevron-right"></i>
-                </a>
-                <a href="?year={{ today.year }}&month={{ today.month }}&dept={{ dept_filter }}" class="cal-nav-btn" style="border-color:#2db4c3;color:#2db4c3;">
-                    Today
-                </a>
-            </div>
-            <div class="d-flex align-items-center gap-3 flex-wrap">
-                <span style="font-size:.78rem;color:#6b7a8d;">
-                    <i class="bi bi-people me-1" style="color:#2db4c3;"></i>
-                    <strong>{{ emp_count }}</strong> member{{ emp_count|pluralize }}
-                </span>
-                {% for name, color in legend.items %}
-                <span class="legend-item">
-                    <span class="legend-dot" style="background:{{ color }};"></span>{{ name }}
-                </span>
-                {% endfor %}
-                {% if not legend %}
-                <span style="font-size:.76rem;color:#9ab4c0;font-style:italic;">No approved leaves this month</span>
-                {% endif %}
-            </div>
-        </div>
+<!-- Month navigation -->
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="?year={{ prev_year }}&month={{ prev_month }}&dept={{ dept_filter }}" class="cal-nav-btn">
+            <i class="bi bi-chevron-left"></i><span class="d-none d-sm-inline">{% trans "Prev" %}</span>
+        </a>
+        <span class="cal-month-label px-2">{{ month_name }} {{ year }}</span>
+        <a href="?year={{ next_year }}&month={{ next_month }}&dept={{ dept_filter }}" class="cal-nav-btn">
+            <span class="d-none d-sm-inline">{% trans "Next" %}</span><i class="bi bi-chevron-right"></i>
+        </a>
+        <a href="?year={{ today.year }}&month={{ today.month }}&dept={{ dept_filter }}" class="cal-nav-btn" style="border-color:#2db4c3;color:#2db4c3;">
+            {% trans "Today" %}
+        </a>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span style="font-size:.8rem;color:#6b7a8d;">
+            <i class="bi bi-people me-1" style="color:#2db4c3;"></i>
+            <strong>{{ emp_count }}</strong> member{{ emp_count|pluralize }}
+        </span>
+        {% if rows %}
+        <button id="btn-grid" class="view-toggle-btn active" onclick="setView('grid')" title="Grid view">
+            <i class="bi bi-grid-3x3-gap"></i> <span class="d-none d-sm-inline">{% trans "Grid" %}</span>
+        </button>
+        <button id="btn-list" class="view-toggle-btn" onclick="setView('list')" title="List view">
+            <i class="bi bi-list-ul"></i> <span class="d-none d-sm-inline">{% trans "List" %}</span>
+        </button>
+        {% endif %}
     </div>
 </div>
 
 <!-- Grid -->
 <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between" style="background:#fff;">
-        <span style="color:#0A4D68;font-weight:600;">
-            <i class="bi bi-calendar3 me-2" style="color:#2db4c3;"></i>{{ month_name }} {{ year }} — Leave Overview
-        </span>
-        <div class="d-flex align-items-center gap-2">
-            <span class="badge" style="background:#e0f5f8;color:#0A4D68;font-size:.72rem;">Approved leaves only</span>
-            {% if rows %}
-            <button id="btn-grid" class="view-toggle-btn active" onclick="setView('grid')" title="Grid view">
-                <i class="bi bi-grid-3x3-gap"></i> <span class="d-none d-sm-inline">Grid</span>
-            </button>
-            <button id="btn-list" class="view-toggle-btn" onclick="setView('list')" title="List view">
-                <i class="bi bi-list-ul"></i> <span class="d-none d-sm-inline">List</span>
-            </button>
-            {% endif %}
-        </div>
-    </div>
-    <div class="card-body p-0" style="overflow:hidden;border-radius:0 0 14px 14px;">
+    <div class="card-body p-0" style="overflow:hidden;border-radius:14px;">
         {% if rows %}
+
+        <!-- Legend -->
+        {% if legend %}
+        <div class="d-flex align-items-center flex-wrap gap-3 px-3 py-2" style="border-bottom:1px solid #f0f4f8;background:#fcfcfd;">
+            {% for name, color in legend.items %}
+            <span class="legend-item">
+                <span class="legend-dot" style="background:{{ color }};"></span>{{ name }}
+            </span>
+            {% endfor %}
+            <span class="badge ms-auto" style="background:#e0f5f8;color:#0A4D68;font-size:.7rem;">{% trans "Approved leaves only" %}</span>
+        </div>
+        {% endif %}
 
         <!-- Grid view -->
         <div id="cal-grid-section" class="cal-grid-section">
@@ -289,7 +280,7 @@
                     <thead>
                         <tr>
                             <th class="cal-name-th">
-                                <span style="font-size:.62rem;font-weight:700;color:#9ab4c0;text-transform:uppercase;letter-spacing:.08em;">Employee</span>
+                                <span style="font-size:.65rem;font-weight:700;color:#9ab4c0;text-transform:uppercase;letter-spacing:.08em;">{% trans "Employee" %}</span>
                             </th>
                             {% for d in days %}
                             <th class="cal-day-th {% if d.weekday >= 5 %}weekend{% endif %} {% if d == today %}is-today{% endif %}">
@@ -343,7 +334,7 @@
                         {% endif %}
                         {% endfor %}
                     {% else %}
-                        <span class="cal-list-none">No approved leave this month</span>
+                        <span class="cal-list-none">{% trans "No approved leave this month" %}</span>
                     {% endif %}
                 </div>
             </div>
@@ -353,20 +344,19 @@
 
         {% else %}
         <div class="text-center text-muted py-5">
-            <i class="bi bi-calendar3" style="font-size:2rem;"></i>
-            <div class="mt-2">No team members found{% if dept_filter %} for the selected department{% endif %}.</div>
+            <i class="bi bi-calendar3" style="font-size:2rem;opacity:.4;"></i>
+            <div class="mt-2">{% trans "No team members found" %}{% if dept_filter %} {% trans "for the selected department" %}{% endif %}.</div>
         </div>
         {% endif %}
     </div>
 </div>
 
 <script>
-// View toggle: grid ↔ list
 function setView(mode) {
-    const grid = document.getElementById('cal-grid-section');
-    const list = document.getElementById('cal-list-section');
-    const btnGrid = document.getElementById('btn-grid');
-    const btnList = document.getElementById('btn-list');
+    var grid = document.getElementById('cal-grid-section');
+    var list = document.getElementById('cal-list-section');
+    var btnGrid = document.getElementById('btn-grid');
+    var btnList = document.getElementById('btn-list');
     if (!grid) return;
 
     if (mode === 'list') {
@@ -384,17 +374,14 @@ function setView(mode) {
     }
 }
 
-// Restore last chosen view
 document.addEventListener('DOMContentLoaded', function () {
-    const saved = localStorage.getItem('cal_view');
-    // Respect CSS: on very small screens list is forced via CSS (grid hidden)
+    var saved = localStorage.getItem('cal_view');
     if (saved === 'list') setView('list');
 
-    // Right-edge fade: hide when scrolled to end
-    const wrap = document.getElementById('cal-wrap');
+    var wrap = document.getElementById('cal-wrap');
     if (wrap) {
         wrap.addEventListener('scroll', function () {
-            const atEnd = wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 4;
+            var atEnd = wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 4;
             wrap.classList.toggle('at-end', atEnd);
         });
     }

@@ -1583,14 +1583,6 @@
                     <i class="bi bi-person-gear"></i> {% trans "Acting Roles" %}
                 </a>
             </li>
-        </ul>
-    </div>
-    {% endif %}
-
-    {% if user.is_superuser or user.employee.is_hr or user.employee.is_manager or user.employee.is_director or user.employee.is_ceo or user.employee.pk == 32 or user.employee.pk == 50 %}
-    <div class="sidebar-section">
-        <div class="sidebar-section-label">{% trans "Training" %}</div>
-        <ul class="list-unstyled mb-0">
             <li class="nav-item-sidebar">
                 <a href="{% url 'training:trainee_list' %}" class="nav-link-sidebar {% block nav_training %}{% endblock %}">
                     <i class="bi bi-mortarboard"></i> {% trans "Trainee Registry" %}
@@ -1598,6 +1590,21 @@
             </li>
         </ul>
     </div>
+    {% endif %}
+
+    {% if user.employee.pk == 32 or user.employee.pk == 50 or user.employee.is_ceo or user.employee.is_medical_director or user.employee.role == 'admin_director' or user.employee.role == 'deputy_admin_director' %}
+    {% if not user.is_superuser and not user.employee.is_hr %}
+    <div class="sidebar-section">
+        <div class="sidebar-section-label">{% trans "Training" %}</div>
+        <ul class="list-unstyled mb-0">
+            <li class="nav-item-sidebar">
+                <a href="{% url 'training:trainee_list' %}" class="nav-link-sidebar {% block nav_training_standalone %}{% endblock %}">
+                    <i class="bi bi-mortarboard"></i> {% trans "Trainee Registry" %}
+                </a>
+            </li>
+        </ul>
+    </div>
+    {% endif %}
     {% endif %}
 
     {% if user.is_superuser %}

@@ -92,7 +92,7 @@
         <tbody>
           {% for t in trainees %}
           {% with s=t.status %}
-          <tr style="cursor:pointer;" onclick="window.location='{% url 'training:trainee_edit' t.pk %}'">
+          <tr{% if can_edit %} style="cursor:pointer;" onclick="window.location='{% url 'training:trainee_edit' t.pk %}'"{% endif %}>
             <td class="text-muted small">{{ forloop.counter }}</td>
             <td>
               <div class="fw-semibold">{{ t.full_name }}</div>
