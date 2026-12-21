@@ -171,6 +171,34 @@ def archive_all_read(request):
 
 
 @login_required
+def delete_archived(request):
+    """Bulk delete all archived notifications older than 30 days."""
+    if request.method == 'POST':
+        from datetime import timedelta
+        cutoff = timezone.now() - timedelta(days=30)
+        deleted, _ = request.user.system_notifications.filter(
+            is_archived=True, created_at__lt=cutoff
+        ).delete()
+        if deleted:
+            messages.success(request, f"Deleted {deleted} old archived notification(s).")
+        else:
+            messages.info(request, "No archived notifications older than 30 days to delete.")
+    return redirect('notifications:list', ) if not request.GET.get('tab') else redirect('notifications:list')
+
+
+@login_required
+def delete_all_archived(request):
+    """Bulk delete ALL archived notifications."""
+    if request.method == 'POST':
+        deleted, _ = request.user.system_notifications.filter(is_archived=True).delete()
+        if deleted:
+            messages.success(request, f"Deleted {deleted} archived notification(s).")
+        else:
+            messages.info(request, "No archived notifications to delete.")
+    return redirect('notifications:list')
+
+
+@login_required
 def unread_count(request):
     count = request.user.system_notifications.filter(is_read=False, is_archived=False).count()
     action_count = request.user.system_notifications.filter(
@@ -585,6 +613,54 @@ def announcement_manage(request):
     return render(request, 'notifications/announcement_manage.html', {
         'announcements': all_announcements,
         'departments': departments,
+    })
+
+
+@login_required
+def announcement_ack_report(request, pk):
+    """HR-only: view who has / hasn't acknowledged an announcement."""
+    emp = getattr(request.user, 'employee', None)
+    if not emp or not (emp.is_hr() or request.user.is_superuser):
+        messages.error(request, "Access denied.")
+        return redirect('dashboard:home')
+
+    ann = get_object_or_404(Announcement, pk=pk)
+    if not ann.requires_ack:
+        messages.info(request, "This announcement does not require acknowledgment.")
+        return redirect('notifications:announcement_manage')
+
+    from accounts.models import Employee
+    # Determine target audience
+    target_employees = Employee.objects.filter(is_active=True).select_related('user', 'department')
+
+    if ann.audience == Announcement.AUDIENCE_DEPARTMENT:
+        dept_ids = list(ann.departments.values_list('pk', flat=True))
+        if dept_ids:
+            target_employees = target_employees.filter(department_id__in=dept_ids)
+    elif ann.audience == Announcement.AUDIENCE_ROLE:
+        roles = [r.strip() for r in ann.target_roles.split(',') if r.strip()]
+        if roles:
+            target_employees = target_employees.filter(role__in=roles)
+
+    acked_user_ids = set(
+        AnnouncementAck.objects.filter(announcement=ann).values_list('user_id', flat=True)
+    )
+
+    acked = []
+    pending = []
+    for e in target_employees:
+        if e.user_id in acked_user_ids:
+            ack = AnnouncementAck.objects.get(announcement=ann, user=e.user)
+            acked.append({'employee': e, 'acked_at': ack.acked_at})
+        else:
+            pending.append(e)
+
+    return render(request, 'notifications/announcement_ack_report.html', {
+        'ann': ann,
+        'acked': acked,
+        'pending': pending,
+        'total': len(acked) + len(pending),
+        'ack_pct': round(len(acked) / max(len(acked) + len(pending), 1) * 100),
     })
 
 

@@ -12,6 +12,8 @@ urlpatterns = [
     path('<int:pk>/archive/',       views.archive_notification,  name='archive'),
     path('<int:pk>/unarchive/',     views.unarchive_notification, name='unarchive'),
     path('archive-all-read/',       views.archive_all_read,      name='archive_all_read'),
+    path('delete-archived/',        views.delete_archived,       name='delete_archived'),
+    path('delete-all-archived/',    views.delete_all_archived,   name='delete_all_archived'),
     path('count/',                  views.unread_count,          name='count'),
 
     # My Tasks / Approval Centre
@@ -23,6 +25,7 @@ urlpatterns = [
     # Announcements
     path('announcements/',          views.announcement_list,     name='announcements'),
     path('announcements/<int:pk>/', views.announcement_detail,   name='announcement_detail'),
+    path('announcements/<int:pk>/acks/', views.announcement_ack_report, name='announcement_ack_report'),
     path('announcements/manage/',   views.announcement_manage,   name='announcement_manage'),
 
     # Admin

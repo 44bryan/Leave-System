@@ -130,6 +130,20 @@ def _check_prefs_and_send(user, title, message, notification_type, url):
     if notification_type in ('escalation',):
         send_email = True
 
+    # Enforce quiet hours — suppress non-critical external delivery during quiet period
+    if prefs and prefs.quiet_start and prefs.quiet_end:
+        if notification_type not in ('escalation',):
+            from django.utils import timezone as _tz
+            now_time = _tz.localtime().time()
+            if prefs.quiet_start <= prefs.quiet_end:
+                in_quiet = prefs.quiet_start <= now_time <= prefs.quiet_end
+            else:
+                # Overnight range, e.g. 20:00–07:00
+                in_quiet = now_time >= prefs.quiet_start or now_time <= prefs.quiet_end
+            if in_quiet:
+                send_email = False
+                send_whatsapp = False
+
     if send_email:
         threading.Thread(
             target=_send_email,

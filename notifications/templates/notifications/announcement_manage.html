@@ -96,10 +96,14 @@
                         <span class="badge {% if ann.status == 'published' %}bg-success{% elif ann.status == 'draft' %}bg-secondary{% elif ann.status == 'expired' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}" style="font-size:0.6rem;">{{ ann.get_status_display }}</span>
                     </div>
                     <div style="font-size:0.78rem;color:#4a6b7c;margin-top:2px;">{{ ann.body|truncatewords:20 }}</div>
-                    <div style="font-size:0.68rem;color:#9ab4c0;margin-top:3px;">
-                        {{ ann.created_at|date:"d M Y" }}
-                        {% if ann.requires_ack %}<span class="ms-2"><i class="bi bi-check2-square"></i> {{ ann.acknowledgments.count }} {% trans "acks" %}</span>{% endif %}
-                        <span class="ms-2">{{ ann.get_audience_display }}</span>
+                    <div class="d-flex align-items-center flex-wrap gap-2" style="font-size:0.68rem;color:#9ab4c0;margin-top:3px;">
+                        <span>{{ ann.created_at|date:"d M Y" }}</span>
+                        {% if ann.requires_ack %}
+                        <a href="{% url 'notifications:announcement_ack_report' ann.pk %}" class="text-decoration-none" style="color:#0A4D68;font-weight:600;">
+                            <i class="bi bi-check2-square me-1"></i>{{ ann.acknowledgments.count }} {% trans "acks" %}
+                        </a>
+                        {% endif %}
+                        <span>{{ ann.get_audience_display }}</span>
                     </div>
                 </div>
             </div>

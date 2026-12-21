@@ -74,8 +74,15 @@
         {% endif %}
 
         {% if ack_count is not None %}
-        <div style="font-size:0.75rem;color:#6b7a8d;">
-            <i class="bi bi-people me-1"></i> {% blocktrans with count=ack_count %}{{ count }} acknowledgment(s){% endblocktrans %}
+        <div class="d-flex align-items-center gap-2">
+            <span style="font-size:0.75rem;color:#6b7a8d;">
+                <i class="bi bi-people me-1"></i> {% blocktrans with count=ack_count %}{{ count }} acknowledgment(s){% endblocktrans %}
+            </span>
+            {% if ann.requires_ack %}
+            <a href="{% url 'notifications:announcement_ack_report' ann.pk %}" class="btn btn-sm btn-outline-primary" style="font-size:0.72rem;padding:2px 10px;">
+                <i class="bi bi-bar-chart me-1"></i>{% trans "View Report" %}
+            </a>
+            {% endif %}
         </div>
         {% endif %}
     </div>
