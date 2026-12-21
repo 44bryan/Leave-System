@@ -34,7 +34,7 @@
             </thead>
             <tbody>
                 {% for req in pending_requests %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'leaves:hr_action' req.pk %}'">
                     <td>
                         <div style="font-weight:600;">{{ req.employee.get_full_name }}</div>
                         <div class="t-secondary">{{ req.employee.employee_id }}</div>
@@ -42,7 +42,7 @@
                     <td>{{ req.employee.department|default:"—" }}</td>
                     <td>
                         <span class="badge bg-info text-dark">{{ req.leave_type }}</span>
-                        {% if req.leave_type.is_deductible %}<span class="badge bg-danger ms-1" title="Will be deducted from annual leave balance">Deductible</span>{% endif %}
+                        {% if req.leave_type.is_deductible %}<span class="badge bg-danger ms-1" title="Deductible">Ded.</span>{% endif %}
                     </td>
                     <td class="t-sm text-nowrap">{{ req.start_date }} → {{ req.end_date }}</td>
                     <td><strong>{{ req.total_days }}d</strong></td>
@@ -52,7 +52,7 @@
                     <td class="td-opt text-nowrap" style="font-size:0.78rem;color:#6b7a8d;">
                         {% if req.manager_action_date %}{{ req.manager_action_date|date:"M d, Y" }}{% else %}—{% endif %}
                     </td>
-                    <td>
+                    <td onclick="event.stopPropagation()">
                         {% if req.supporting_document %}
                         <a href="{{ req.supporting_document.url }}" target="_blank" class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-paperclip"></i>
@@ -62,9 +62,7 @@
                         {% endif %}
                     </td>
                     <td>
-                        <a href="{% url 'leaves:hr_action' req.pk %}" class="btn btn-sm btn-success">
-                            <i class="bi bi-check2-all me-1"></i>{% trans "Final Review" %}
-                        </a>
+                        <span class="badge bg-success" style="font-size:0.72rem;"><i class="bi bi-check2-all me-1"></i>{% trans "Review" %}</span>
                     </td>
                 </tr>
                 {% empty %}

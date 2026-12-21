@@ -1025,6 +1025,9 @@
         .delay-3 { animation-delay: 0.15s; }
         .delay-4 { animation-delay: 0.2s; }
 
+        /* Clickable table rows */
+        tr[style*="cursor:pointer"]:hover td { background: #f0f9fb !important; }
+
         {% block extra_css %}{% endblock %}
     </style>
 </head>

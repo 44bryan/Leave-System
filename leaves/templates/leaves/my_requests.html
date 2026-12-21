@@ -150,7 +150,7 @@
             </thead>
             <tbody>
                 {% for req in leave_requests %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'leaves:detail' req.pk %}'">
                     <td class="td-opt" style="color:#6b7a8d;font-size:0.78rem;">#{{ req.pk }}</td>
                     <td><strong>{{ req.leave_type }}</strong></td>
                     <td class="text-nowrap">{{ req.start_date }}</td>
@@ -165,11 +165,8 @@
                         </span>
                     </td>
                     <td class="td-opt text-nowrap t-secondary">{{ req.created_at|date:"M d, Y" }}</td>
-                    <td class="text-nowrap">
+                    <td class="text-nowrap" onclick="event.stopPropagation()">
                         <div class="d-flex gap-1">
-                            <a href="{% url 'leaves:detail' req.pk %}" class="btn btn-sm btn-outline-secondary" title="View">
-                                <i class="bi bi-eye"></i>
-                            </a>
                             {% if req.status == 'pending' %}
                             <a href="{% url 'leaves:edit' req.pk %}" class="btn btn-sm btn-outline-warning" title="Edit">
                                 <i class="bi bi-pencil-square"></i>
@@ -177,11 +174,11 @@
                             {% endif %}
                             {% if req.status == 'approved' %}
                                 {% if req.leave_type.name == 'Medical Sick Leave' %}
-                                <a href="{% url 'medical_leave:my_sick_leaves' %}" class="btn btn-sm btn-outline-info" title="See MSL Certificate in My Sick Leaves">
+                                <a href="{% url 'medical_leave:my_sick_leaves' %}" class="btn btn-sm btn-outline-info" title="See MSL Certificate">
                                     <i class="bi bi-hospital"></i>
                                 </a>
                                 {% else %}
-                                <a href="{% url 'leaves:pdf_leave' req.pk %}" class="btn btn-sm btn-outline-success" title="Download Official Form">
+                                <a href="{% url 'leaves:pdf_leave' req.pk %}" class="btn btn-sm btn-outline-success" title="Download PDF">
                                     <i class="bi bi-file-earmark-pdf"></i>
                                 </a>
                                 {% endif %}

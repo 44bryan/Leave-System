@@ -33,7 +33,7 @@
             </thead>
             <tbody>
                 {% for req in pending_requests %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'leaves:nurse_supt_action' req.pk %}'">
                     <td>
                         <div style="font-weight:600;">{{ req.employee.get_full_name }}</div>
                         <div class="t-secondary">{{ req.employee.employee_id }}</div>
@@ -41,7 +41,7 @@
                     <td class="td-opt">{{ req.employee.department|default:"—" }}</td>
                     <td>
                         <span class="badge bg-warning text-dark">{{ req.leave_type }}</span>
-                        {% if req.leave_type.is_deductible %}<span class="badge bg-danger ms-1" title="Will be deducted from annual leave balance">Deductible</span>{% endif %}
+                        {% if req.leave_type.is_deductible %}<span class="badge bg-danger ms-1" title="Deductible">Ded.</span>{% endif %}
                     </td>
                     <td class="text-nowrap">{{ req.start_date }}</td>
                     <td class="td-opt text-nowrap">{{ req.end_date }}</td>
@@ -49,9 +49,7 @@
                     <td class="td-opt t-secondary" style="font-size:.82rem;">{{ req.manager_action_by.get_full_name|default:"—" }}</td>
                     <td class="td-opt text-nowrap t-secondary">{{ req.created_at|date:"M d, Y" }}</td>
                     <td>
-                        <a href="{% url 'leaves:nurse_supt_action' req.pk %}" class="btn btn-sm" style="background:#0A4D68;color:#fff;border:none;">
-                            <i class="bi bi-check2-square me-1"></i>{% trans "Review" %}
-                        </a>
+                        <span class="badge" style="background:#0A4D68;color:#fff;font-size:0.72rem;"><i class="bi bi-check2-square me-1"></i>{% trans "Review" %}</span>
                     </td>
                 </tr>
                 {% empty %}

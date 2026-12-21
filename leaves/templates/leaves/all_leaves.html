@@ -86,13 +86,11 @@
             </thead>
             <tbody>
                 {% for req in leave_requests %}
-                <tr>
+                <tr style="cursor:pointer;" onclick="window.location='{% url 'leaves:detail' req.pk %}'">
                     <td class="td-opt" style="color:#6b7a8d;font-size:.78rem;">#{{ req.pk }}</td>
                     <td>
-                        <a href="{% url 'accounts:employee_history' req.employee.pk %}" class="text-decoration-none text-dark">
-                            <div style="font-weight:600;font-size:.875rem;">{{ req.employee.get_full_name }}</div>
-                            <div class="t-secondary">{{ req.employee.employee_id }}</div>
-                        </a>
+                        <div style="font-weight:600;font-size:.875rem;">{{ req.employee.get_full_name }}</div>
+                        <div class="t-secondary">{{ req.employee.employee_id }}</div>
                     </td>
                     <td class="t-sm">{{ req.employee.department|default:"—" }}</td>
                     <td><span class="badge bg-info text-dark">{{ req.leave_type }}</span></td>
@@ -127,13 +125,10 @@
                         {% endif %}
                     </td>
                     <td class="td-opt text-nowrap" style="font-size:.78rem;color:#6b7a8d;">{{ req.created_at|date:"M d, Y" }}</td>
-                    <td class="text-nowrap">
+                    <td class="text-nowrap" onclick="event.stopPropagation()">
                         <div class="d-flex gap-1">
-                            <a href="{% url 'leaves:detail' req.pk %}" class="btn btn-sm btn-outline-secondary" title="View">
-                                <i class="bi bi-eye"></i>
-                            </a>
                             {% if req.status == 'approved' %}
-                            <a href="{% url 'leaves:pdf_leave' req.pk %}" class="btn btn-sm btn-outline-success" title="Download Official Form">
+                            <a href="{% url 'leaves:pdf_leave' req.pk %}" class="btn btn-sm btn-outline-success" title="Download PDF">
                                 <i class="bi bi-file-earmark-pdf"></i>
                             </a>
                             {% endif %}

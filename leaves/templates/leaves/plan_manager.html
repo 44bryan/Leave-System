@@ -6,10 +6,12 @@
 {% block nav_leaves %}active{% endblock %}
 
 {% block topbar_actions %}
-<div class="d-flex gap-2 align-items-center flex-wrap">
-    {% for y in years %}
-    <a href="?year={{ y }}" class="btn btn-sm {% if y == year %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ y }}</a>
-    {% endfor %}
+<div class="d-flex gap-1 align-items-center">
+    <select class="form-select form-select-sm" style="width:auto;font-size:0.82rem;" onchange="window.location='?year='+this.value">
+        {% for y in years %}
+        <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+    </select>
 </div>
 {% endblock %}
 
