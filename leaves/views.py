@@ -750,7 +750,7 @@ def unit_head_action(request, pk):
 @login_required
 def manager_approvals(request):
     employee = get_employee(request)
-    if not request.user.is_superuser and (not employee or not (employee.is_manager() or employee.is_director())):
+    if not request.user.is_superuser and (not employee or not (employee.is_manager() or employee.is_director() or employee.is_nurse_superintendent())):
         messages.error(request, "Access denied.")
         return redirect('dashboard:home')
 
@@ -787,7 +787,7 @@ def manager_approvals(request):
 @_serialize_leave_write
 def manager_action(request, pk):
     employee = get_employee(request)
-    if not request.user.is_superuser and (not employee or not (employee.is_manager() or employee.is_director())):
+    if not request.user.is_superuser and (not employee or not (employee.is_manager() or employee.is_director() or employee.is_nurse_superintendent())):
         messages.error(request, "Access denied. Manager role required.")
         return redirect('dashboard:home')
 

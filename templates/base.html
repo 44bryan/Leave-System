@@ -1384,11 +1384,11 @@
     </div>
     {% endif %}
 
-    {% if user.is_superuser or user.employee.is_manager or user.employee.is_director %}
+    {% if user.is_superuser or user.employee.is_manager or user.employee.is_director or user.employee.is_nurse_superintendent %}
     <div class="sidebar-section">
         <div class="sidebar-section-label">{% trans "Manager / Director" %}</div>
         <ul class="list-unstyled mb-0">
-            {% if user.is_superuser or user.employee.is_manager %}
+            {% if user.is_superuser or user.employee.is_manager or user.employee.is_nurse_superintendent %}
             <li class="nav-item-sidebar">
                 <a href="{% url 'leaves:manager_approvals' %}" class="nav-link-sidebar {% block nav_manager %}{% endblock %}">
                     <i class="bi bi-people-fill"></i> {% trans "Manager Queue" %}

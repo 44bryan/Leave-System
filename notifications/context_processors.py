@@ -160,7 +160,7 @@ def notifications_ctx(request):
                     Q(status=LeaveRequest.STATUS_UNIT_HEAD_APPROVED) |
                     Q(status=LeaveRequest.STATUS_NURSE_SUPT_APPROVED, employee__role='manager', employee__requires_nurse_supt=True)
                 ).distinct().count()
-            elif emp.is_manager() or emp.is_director():
+            elif emp.is_manager() or emp.is_director() or emp.is_nurse_superintendent():
                 pending_manager_leave_count = LeaveRequest.objects.filter(
                     employee__supervisor=emp,
                 ).filter(
